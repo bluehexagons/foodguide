@@ -8,7 +8,7 @@ permissions:
 
 # A newer revision replaces obsolete checks; publication has its own lock.
 concurrency:
-    group: checks-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    group: checks-${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: true
 
 jobs:

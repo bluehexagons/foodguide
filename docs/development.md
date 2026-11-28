@@ -543,11 +543,18 @@ browser binaries and run `npm run check` plus the Firefox suite before committin
 version changes against upstream release notes. GitHub Actions are pinned to
 full commit SHAs; update the version comment with each pin.
 
-Pull requests targeting `main` and manual CI runs use the shared checks. Pushes
-to `main` run them once through the deployment workflow. Formatting, lint, types,
-unit tests, dependency auditing, and six Chromium smoke scenarios gate publication.
-Full browser and accessibility suites are developer-run. Superseded checks are
-canceled; publication alone is serialized without canceling an active deployment.
+## GitHub Actions
+
+Run checks locally before submitting a pull request. Maintainers can dispatch CI
+from the Actions tab, and pushes to `main` run the shared checks through the
+deployment workflow. Keep **Require approval for all external contributors**
+enabled in the repository's Actions settings. This covers fork pull requests that
+propose a workflow triggered by `pull_request`.
+
+Formatting, lint, types, unit tests, dependency auditing, and six Chromium smoke
+scenarios gate publication. Developers run the full browser and accessibility
+suites. New runs cancel superseded checks. Publication is serialized and lets an
+active deployment finish.
 
 ## Offline regression checks
 

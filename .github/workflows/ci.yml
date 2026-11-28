@@ -4,13 +4,12 @@ permissions:
     contents: read
 
 on:
-    pull_request:
-        branches: [main]
+    # Repository write access is required to dispatch these checks.
     workflow_dispatch:
 
 # Main pushes are checked by deploy.yml before publication.
 concurrency:
-    group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+    group: ${{ github.workflow }}-${{ github.ref }}
     cancel-in-progress: true
 
 jobs:

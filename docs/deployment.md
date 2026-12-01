@@ -10,8 +10,9 @@ npm run generate-sprites
 ```
 
 `generate-sprites` compiles the TypeScript modules before generating the artwork.
-Use Node.js 24 or newer and include development dependencies; Sharp is required to generate
-the sprite assets. Serve `index.html` as the directory index so the guide opens
+Use Node.js 26.13.1 or a newer Node 26 release and include development
+dependencies. Sharp is required to generate the sprite assets.
+Serve `index.html` as the directory index so the guide opens
 without a filename, for example `https://foodguide.bluehexagons.com/#discovery?game=together`.
 Keep `index.htm` and `entry-redirect.js` available for legacy links; the redirect
 preserves query strings and fragments. Relative URLs also support subpaths such as
@@ -29,7 +30,7 @@ basaltw setup server_web SERVER_IP deploy --cloudflare \
     --deploy foodguide.bluehexagons.com https://github.com/bluehexagons/foodguide.git
 ```
 
-The checked-in `.nvmrc` selects Node 24 for the isolated build account. The
+The checked-in `.nvmrc` selects Node 26 for the isolated build account. The
 manifest installs development dependencies with lifecycle scripts disabled;
 `generate-sprites` also compiles the TypeScript modules. No separate webhook
 receiver is required for setup or `basaltw patch` deployments. After initial
@@ -60,7 +61,7 @@ The same workflow can notify a server after the checks pass. Configure:
 The notification job is skipped when the URL variable is absent. It rejects an
 HTTP URL or an empty secret.
 
-The server needs Git, Bash, Node/npm, `flock`, `rsync`, and
+The server needs Git, Bash, Node 26 with npm, `flock`, `rsync`, and
 [adnanh/webhook](https://github.com/adnanh/webhook). Give the service account a
 dedicated clone at `/opt/foodguide/repo`, permission to update it, and write access
 to the serving directory. Install `scripts/server/deploy.sh` at

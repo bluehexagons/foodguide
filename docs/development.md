@@ -1,7 +1,7 @@
 # Development
 
-Use Node.js 24 or newer (`nvm use` selects the CI version), install the lockfile
-with `npm ci --ignore-scripts`, and install
+Use Node.js 26.13.1 or a newer Node 26 release. Run `nvm use` to select the CI
+major, install the lockfile with `npm ci --ignore-scripts`, and install
 the test browsers with `npx playwright install chromium firefox`. On Linux,
 `npx playwright install --with-deps chromium firefox` also installs their system
 dependencies; this may require administrator access. After upgrading Playwright,
@@ -535,9 +535,9 @@ keys and cross-references as described in the [data guide](data.md).
 ## Dependency maintenance
 
 Use `npm outdated` and `npm audit` to review direct and transitive dependencies.
-Update `package.json` and the lockfile together. Node declarations are a build-time
-dependency and may track the current release; Node 24 remains the supported runtime
-and CI baseline. Do not introduce newer runtime APIs without updating that baseline.
+Update `package.json` and the lockfile together. CI and development use Node 26.
+The published library supports the Node versions listed in `engines.node`. Keep its
+runtime exports compatible with those versions when using newer Node declarations.
 After a Playwright update, reinstall both matching
 browser binaries and run `npm run check` plus the Firefox suite before committing. Review major
 version changes against upstream release notes. GitHub Actions are pinned to

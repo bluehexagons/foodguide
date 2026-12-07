@@ -468,6 +468,17 @@ const trackDiagnostics = page => {
 			console.info('Firefox emitted a browser scroll-anchoring diagnostic.');
 			return;
 		}
+		// Firefox can classify the loopback fixture while tests navigate without clicking.
+		if (
+			browserType === firefox &&
+			message.type() === 'warning' &&
+			/^\[JavaScript Warning: "“127\.0\.0\.1” has been classified as a bounce tracker\. If it does not receive user activation within the next [\d,]+ seconds it will have its state purged\."\]$/.test(
+				message.text(),
+			)
+		) {
+			console.info('Firefox classified the local browser fixture as a bounce tracker.');
+			return;
+		}
 		if (['warning', 'error'].includes(message.type())) {
 			diagnostics.push(message.text());
 		}

@@ -340,6 +340,47 @@ test('picker search prompts follow the selected search type across languages', a
 	assert.deepEqual(diagnostics, []);
 });
 
+test('ingredient filters offer recipes and tags before adding ingredients', async t => {
+	const { baseUrl, browser } = await createBrowserFixture(t);
+	const page = await browser.newPage();
+	const diagnostics = trackDiagnostics(page);
+	await page.goto(`${baseUrl}/#simulator?game=together`, { waitUntil: 'networkidle' });
+	for (const tab of ['simulator', 'discovery']) {
+		await page.locator(`#tab-${tab}`).click();
+		const panel = page.locator(`#${tab}`);
+		const search = panel.locator('.ingredientpicker');
+		const ingredients = panel.locator('.ingredient[data-id]');
+		assert.equal(await ingredients.count(), 0);
+		await panel.locator('.searchselector').click();
+		await panel.getByRole('menuitemradio', { name: 'recipe', exact: true }).click();
+		const meatballs = panel.getByRole('option', { name: 'Meatballs', exact: true });
+		assert.equal(await meatballs.locator('.icon').count(), 1);
+		await search.fill('meatball');
+		await search.press('ArrowDown');
+		assert.equal(
+			await search.getAttribute('aria-activedescendant'),
+			await meatballs.getAttribute('id'),
+		);
+		await search.press('Enter');
+		assert.equal(await search.inputValue(), 'Meatballs');
+		assert.equal(await ingredients.count(), 0);
+		assert.ok((await panel.locator('[role=option][data-id]').count()) > 0);
+
+		await panel.locator('.searchselector').click();
+		await panel.getByRole('menuitemradio', { name: 'tag', exact: true }).click();
+		await page.locator('#language-picker').selectOption('es');
+		await search.fill('carne');
+		await panel.getByRole('option', { name: 'carne', exact: true }).click();
+		assert.equal(await search.inputValue(), 'meat');
+		assert.equal(await ingredients.count(), 0);
+		assert.ok((await panel.locator('[role=option][data-id]').count()) > 0);
+		await search.press('Enter');
+		assert.equal(await ingredients.count(), 1);
+		await page.locator('#language-picker').selectOption('en');
+	}
+	assert.deepEqual(diagnostics, []);
+});
+
 const colorContrast = (first, second) => {
 	const luminance = color => {
 		const channels = color
@@ -3798,6 +3839,12 @@ test('analysis reports zero-baseline gains accurately and its new controls remai
 	);
 	const ratatouille = page.locator('#makable tbody tr[data-recipe=ratatouille_dst]').first();
 	assert.equal(await ratatouille.locator('td:nth-child(4)').textContent(), '+3');
+	const sanityRows = await page.evaluate(() =>
+		foodGuide.analysisRows('discovery', { limit: 100 }),
+	);
+	assert.ok(sanityRows.some(row => row.isanity > 0));
+	assert.ok(sanityRows.some(row => row.isanity === 0 && row.sanitypct === null));
+	assert.ok(sanityRows.every(row => row.sanitypls === row.sanity - row.isanity));
 	assert.equal(await page.locator('#makable .analysis-snapshot-notice').isVisible(), false);
 	await page.evaluate(axe.source);
 	for (const theme of ['light', 'dark']) {
@@ -3853,6 +3900,16 @@ test('analysis reports zero-baseline gains accurately and its new controls remai
 			});
 			assert.deepEqual(violations, [], `${theme}, ${locale} analyzer accessibility`);
 		}
+	}
+	await page.locator('#language-picker').selectOption('en');
+	const columnControls = page.locator('#makable .column-toggle-bar');
+	for (const label of ['Sanity', 'Sanity+']) {
+		await columnControls.getByRole('button', { name: label, exact: true }).click();
+		const header = page
+			.locator('#makable th')
+			.filter({ hasText: new RegExp(`^${label.replace('+', '\\+')}$`) });
+		await header.click();
+		assert.match(await header.getAttribute('aria-sort'), /^(ascending|descending)$/);
 	}
 	assert.deepEqual(diagnostics, []);
 });

@@ -127,7 +127,7 @@ export const createRecipeAnalyzer = ({
 				pendingResults.push({
 					recipe,
 					ingredients,
-					tags: { health: tags.health, hunger: tags.hunger },
+					tags: { health: tags.health, hunger: tags.hunger, sanity: tags.sanity },
 					multiple: matches.length > 1,
 				});
 			}

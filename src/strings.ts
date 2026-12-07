@@ -340,6 +340,7 @@ const defaultStrings = {
 	searchPlaceholderName: 'Filter ingredients',
 	searchPlaceholderTag: 'Meat, veggie, fruit, egg, monster...',
 	searchPlaceholderRecipe: 'Find ingredients used in a recipe',
+	ingredientFilterOptions: 'Choose a filter ({count} options).',
 
 	// Statistics analyzer ("recipe grinder")
 	calculateRecipes: 'Calculate efficient recipes (may take some time)',
@@ -473,6 +474,7 @@ const defaultStrings = {
 	tableHunger: 'Hunger',
 	tableHungerGain: 'Hunger+',
 	tableSanity: 'Sanity',
+	tableSanityGain: 'Sanity+',
 	tablePerish: 'Perish',
 	tableCookTime: 'Cook Time',
 	tablePriority: 'Priority',
@@ -490,6 +492,7 @@ const defaultStrings = {
 	tableModeHint: 'DLC or Game Mode required',
 	tableHealthGainHint: 'Health gained compared to ingredients',
 	tableHungerGainHint: 'Hunger gained compared to ingredients',
+	tableSanityGainHint: 'Sanity gained compared to ingredients',
 
 	// About page
 	aboutHeading: 'About this guide',

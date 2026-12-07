@@ -224,7 +224,7 @@ export interface SpriteManifest {
 export interface AnalysisResult {
 	recipe: Recipe;
 	ingredients: Food[];
-	tags: { health: number; hunger: number };
+	tags: { health: number; hunger: number; sanity: number };
 	multiple: boolean;
 }
 export interface AnalysisProgress {
@@ -241,12 +241,15 @@ export interface AnalysisRow extends AnalysisResult {
 	name: string;
 	health: number;
 	hunger: number;
-	sanity?: number;
+	sanity: number;
 	perish?: number;
 	ihealth: number;
 	ihunger: number;
+	isanity: number;
 	healthpls: number;
 	hungerpls: number;
+	sanitypls: number;
 	healthpct: number | null;
 	hungerpct: number | null;
+	sanitypct: number | null;
 }

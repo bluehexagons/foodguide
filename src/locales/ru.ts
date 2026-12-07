@@ -318,6 +318,7 @@ export const dict = {
 	searchPlaceholderName: 'Фильтр ингредиентов',
 	searchPlaceholderTag: 'Теги на английском: meat, veggie, fruit, egg, monster…',
 	searchPlaceholderRecipe: 'Найти ингредиенты для рецепта',
+	ingredientFilterOptions: 'Выберите фильтр (вариантов: {count}).',
 	calculateRecipes: 'Рассчитать эффективные рецепты (может занять время)',
 	clearResults: 'Очистить результаты',
 	calculating: 'Вычисление…',
@@ -431,6 +432,7 @@ export const dict = {
 	tableHunger: 'Сытость',
 	tableHungerGain: 'Сытость+',
 	tableSanity: 'Рассудок',
+	tableSanityGain: 'Рассудок+',
 	tablePerish: 'Срок годности',
 	tableCookTime: 'Время готовки',
 	tablePriority: 'Приоритет',
@@ -449,6 +451,7 @@ export const dict = {
 	tableModeHint: 'Требуется DLC или игровой режим',
 	tableHealthGainHint: 'Прирост здоровья по сравнению с ингредиентами',
 	tableHungerGainHint: 'Прирост сытости по сравнению с ингредиентами',
+	tableSanityGainHint: 'Прирост рассудка по сравнению с ингредиентами',
 	aboutHeading: 'О справочнике',
 	aboutIntro:
 		'Неофициальный инструмент, который поможет не умереть с голоду в <a href="https://www.klei.com/games/dont-starve" target="_blank" rel="noopener">Don\'t Starve</a> — беспощадной игре о выживании в мире науки и магии от <a href="https://klei.com/" target="_blank" rel="noopener">Klei Entertainment</a>.',

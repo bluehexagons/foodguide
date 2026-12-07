@@ -91,6 +91,7 @@ import { createFilterControls } from './filter-controls.js';
 import {
 	createRecipeCalculator,
 	matchesNameFragment,
+	normalizeName,
 	winningRecipes,
 } from './recipe-calculator.js';
 import { previewCookbookDish } from './cookbook-preview.js';
@@ -124,6 +125,8 @@ import {
 	getLocale,
 	listLocales,
 	localeName,
+	strings,
+	tagLabel,
 } from './strings.js';
 import './locales/index.js';
 
@@ -331,6 +334,7 @@ import './locales/index.js';
 		Hunger: 'tableHunger',
 		'Hunger+': 'tableHungerGain',
 		Sanity: 'tableSanity',
+		'Sanity+': 'tableSanityGain',
 		Perish: 'tablePerish',
 		'Cook Time': 'tableCookTime',
 		Priority: 'tablePriority',
@@ -345,6 +349,7 @@ import './locales/index.js';
 		'Hunger restored (change if cooked)': 'tableHungerHint',
 		'Hunger gained compared to ingredients': 'tableHungerGainHint',
 		'Sanity restored (change if cooked)': 'tableSanityHint',
+		'Sanity gained compared to ingredients': 'tableSanityGainHint',
 		'Time to turn to rot (change if cooked)': 'tablePerishHint',
 		'One of the highest priority recipes for a combination will be made': 'tablePriorityHint',
 		'Dim, struck items cannot be used': 'tableRequiresHint',
@@ -1184,6 +1189,8 @@ import './locales/index.js';
 						'Health+:Health gained compared to ingredients': 'healthpls',
 						[headings.hunger]: 'hunger',
 						'Hunger+:Hunger gained compared to ingredients': 'hungerpls',
+						[headings.sanity]: 'sanity',
+						'Sanity+:Sanity gained compared to ingredients': 'sanitypls',
 						Ingredients: '',
 					},
 					dataset: made,
@@ -1226,10 +1233,12 @@ import './locales/index.js';
 							formatStatGain(data.healthpls, data.healthpct),
 							formatSignedValue(data.hunger),
 							formatStatGain(data.hungerpls, data.hungerpct),
+							formatSignedValue(data.sanity),
+							formatStatGain(data.sanitypls, data.sanitypct),
 							combination,
 						);
 						row.dataset.recipe = item.id;
-						const ingredientCell = row.cells[6];
+						const ingredientCell = row.cells[row.cells.length - 1];
 						ingredientCell.className = 'analysis-ingredients-cell';
 						ingredientCell.addEventListener('click', () =>
 							loadSimulatorIngredients(data.ingredients),
@@ -1249,8 +1258,16 @@ import './locales/index.js';
 					},
 					columnConfig: {
 						toggleable: true,
-						columns: ['Health', 'Health+', 'Hunger', 'Hunger+', 'Ingredients'],
-						autoHide: ['Health+', 'Hunger+'],
+						columns: [
+							'Health',
+							'Health+',
+							'Hunger',
+							'Hunger+',
+							'Sanity',
+							'Sanity+',
+							'Ingredients',
+						],
+						autoHide: ['Health+', 'Hunger+', 'Sanity', 'Sanity+'],
 					},
 				});
 				const updateMakableControls = () => {
@@ -1415,7 +1432,7 @@ import './locales/index.js';
 						const mods = modifyRecipe(data.recipe, analysisMode);
 						const health = (mods.health ?? data.recipe.health ?? 0) * recipeMultiplier;
 						const hunger = (mods.hunger ?? data.recipe.hunger ?? 0) * recipeMultiplier;
-						const sanity = mods.sanity ?? data.recipe.sanity;
+						const sanity = (mods.sanity ?? data.recipe.sanity ?? 0) * recipeMultiplier;
 						const row: AnalysisRow = {
 							...data,
 							name: data.recipe.name,
@@ -1423,11 +1440,14 @@ import './locales/index.js';
 							hunger,
 							ihealth: data.tags.health,
 							ihunger: data.tags.hunger,
+							isanity: data.tags.sanity,
 							healthpls: health - data.tags.health,
 							hungerpls: hunger - data.tags.hunger,
+							sanitypls: sanity - data.tags.sanity,
 							healthpct: percentageGain(data.tags.health, health),
 							hungerpct: percentageGain(data.tags.hunger, hunger),
-							sanity: sanity === undefined ? undefined : sanity * recipeMultiplier,
+							sanitypct: percentageGain(data.tags.sanity, sanity),
+							sanity,
 							perish: data.recipe.perish,
 						};
 						made.push(row);
@@ -1651,7 +1671,10 @@ import './locales/index.js';
 			}
 			const fixedSlots = Array.from(parent.querySelectorAll<HTMLElement>('.ingredient'));
 			const slots: string[] = [];
-			let pickerOptions: { element: HTMLSpanElement; key: string; name: string }[] = [];
+			let pickerOptions: (
+				| { element: HTMLSpanElement; key: string; name: string }
+				| { element: HTMLSpanElement; selectFilter: () => void }
+			)[] = [];
 			let groupLabels: { element: HTMLSpanElement; key: StringKey; count: number }[] = [];
 			const updateGroupLabels = () => {
 				for (const { element, key, count } of groupLabels) {
@@ -1676,6 +1699,7 @@ import './locales/index.js';
 			const inventoryrecipes: Recipe[] = [];
 			let loaded = false;
 			let selectedResult = -1;
+			let selectedFilter = '';
 			const results = requireElement('results');
 			const discoverfood = requireElement('discoverfood');
 			const discover = requireElement('discover');
@@ -1730,7 +1754,6 @@ import './locales/index.js';
 				: 'ingredientDiscoveryShortcuts';
 			shortcutHint.setAttribute('data-i18n', shortcutKey);
 			shortcutHint.textContent = t(shortcutKey);
-			picker.setAttribute('aria-keyshortcuts', 'Enter Shift+Enter Control+Enter Meta+Enter');
 			feedbackHeader.append(searchResultsSummary, shortcutHint);
 			const pickerHelp = document.createElement('div');
 			pickerHelp.className = 'sr-only';
@@ -1741,7 +1764,6 @@ import './locales/index.js';
 			pickerHelp.setAttribute('data-i18n', helpKey);
 			pickerHelp.textContent = t(helpKey);
 			searchRow.appendChild(pickerHelp);
-			picker.setAttribute('aria-describedby', `${pickerHelp.id} ${pickerSummary.id}`);
 			let searchAnnouncement: number | undefined;
 			let cookingHiddenCount = 0;
 			let pickerError:
@@ -1750,6 +1772,18 @@ import './locales/index.js';
 						params: { name?: string };
 				  }
 				| undefined;
+			const isChoosingFilter = () =>
+				pickerOptions.length > 0 && 'selectFilter' in pickerOptions[0];
+			const updatePickerDescription = () => {
+				const description = [pickerSummary.id];
+				if (!isChoosingFilter()) {
+					description.unshift(pickerHelp.id);
+				}
+				if (pickerError) {
+					description.push(pickerStatus.id);
+				}
+				picker.setAttribute('aria-describedby', description.join(' '));
+			};
 			const updateSummaryVisibility = () => {
 				pickerSummary.hidden = dropdown.hidden && !pickerError;
 				showAllIngredients.hidden =
@@ -1768,10 +1802,7 @@ import './locales/index.js';
 				pickerStatus.classList.toggle('ingredient-feedback', visible);
 				pickerStatus.replaceChildren(document.createTextNode(message));
 				updateSummaryVisibility();
-				picker.setAttribute(
-					'aria-describedby',
-					`${pickerHelp.id} ${pickerSummary.id}${visible ? ` ${pickerStatus.id}` : ''}`,
-				);
+				updatePickerDescription();
 			};
 			const updateSearchFeedback = (announce = false) => {
 				cancelSearchAnnouncement();
@@ -1779,14 +1810,23 @@ import './locales/index.js';
 					announcePicker('');
 				}
 				const count = pickerOptions.length;
+				const choosingFilter = isChoosingFilter();
+				shortcutHint.hidden = choosingFilter;
+				updatePickerDescription();
+				picker.setAttribute(
+					'aria-keyshortcuts',
+					choosingFilter ? 'Enter' : 'Enter Shift+Enter Control+Enter Meta+Enter',
+				);
 				let message = t(
-					count === 0
-						? cookingHiddenCount > 0
-							? 'ingredientCookingEmpty'
-							: 'ingredientSearchEmpty'
-						: count === 1
-							? 'ingredientSearchOne'
-							: 'ingredientSearchCount',
+					choosingFilter
+						? 'ingredientFilterOptions'
+						: count === 0
+							? cookingHiddenCount > 0
+								? 'ingredientCookingEmpty'
+								: 'ingredientSearchEmpty'
+							: count === 1
+								? 'ingredientSearchOne'
+								: 'ingredientSearchCount',
 					{ count, view: t('cookingAll') },
 				);
 				if (count > 0 && cookingHiddenCount > 0 && picker.value.trim()) {
@@ -2088,7 +2128,11 @@ import './locales/index.js';
 						counts.set(id, (counts.get(id) || 0) + 1);
 					}
 				}
-				for (const { element, key, name } of pickerOptions) {
+				for (const option of pickerOptions) {
+					if (!('key' in option)) {
+						continue;
+					}
+					const { element, key, name } = option;
 					const count = counts.get(key) || 0;
 					element.classList.toggle('faded', count > 0);
 					element.querySelector('.ingredient-picked-marker')!.textContent =
@@ -2166,6 +2210,71 @@ import './locales/index.js';
 				}
 			};
 
+			const appendFilterOptions = (list: HTMLElement, mode: string, query: string) => {
+				const choices = [];
+				if (mode === 'tag') {
+					const fragment = normalizeName(query);
+					const available = from.filter(
+						item => testmode(item) && (allowUncookable || !item.uncookable),
+					);
+					for (const value of Object.keys(strings.tags)) {
+						const label = tagLabel(value);
+						if (
+							(value.includes(fragment) || normalizeName(label).includes(fragment)) &&
+							available.some(item => Boolean(item[value as keyof GuideItem]))
+						) {
+							choices.push({ value, label, image: '' });
+						}
+					}
+					choices.sort((a, b) => a.label.localeCompare(b.label, getLocale()));
+				} else if (mode === 'recipe') {
+					const seen = new Set<string>();
+					for (const recipe of matchingNames(recipes, query, true)) {
+						if (testmode(recipe) && !recipe.trash && !seen.has(recipe.lowerName)) {
+							seen.add(recipe.lowerName);
+							choices.push({
+								value: recipe.name,
+								label: itemName(recipe),
+								image: recipe.img,
+							});
+						}
+					}
+				}
+				if (!choices.length) {
+					return;
+				}
+
+				const options = document.createElement('div');
+				options.className = 'ingredient-options';
+				options.classList.toggle('tag-filter-options', mode === 'tag');
+				for (const { value, label, image } of choices) {
+					const element = makeElement('span', undefined, 'item');
+					element.id = `ingredient-result-${index}-${pickerOptions.length}`;
+					element.setAttribute('role', 'option');
+					element.setAttribute('aria-label', label);
+					element.setAttribute('aria-selected', 'false');
+					element.title = label;
+					if (image) {
+						const icon = makeImage(image);
+						icon.setAttribute('aria-hidden', 'true');
+						element.append(icon);
+					}
+					element.append(
+						makeElement('span', label, mode === 'tag' ? 'tag-filter-label' : 'text'),
+					);
+					const selectFilter = () => {
+						picker.value = value;
+						selectedFilter = getSearch();
+						picker.focus();
+						refreshPicker();
+					};
+					element.addEventListener('click', selectFilter);
+					options.append(element);
+					pickerOptions.push({ element, selectFilter });
+				}
+				list.append(options);
+			};
+
 			const refreshPicker = (announce = true) => {
 				dropdown.hidden = false;
 				picker.setAttribute('aria-expanded', 'true');
@@ -2198,6 +2307,9 @@ import './locales/index.js';
 				ul.classList.toggle('is-grouped', groupControls.getValue() !== 'none');
 				pickerOptions = [];
 				groupLabels = [];
+				if (!matchingCount && search !== selectedFilter) {
+					appendFilterOptions(ul, baseSearchControls.getValue(), picker.value.trim());
+				}
 				for (const group of groupIngredients(
 					names,
 					groupControls.getValue(),
@@ -2688,7 +2800,9 @@ import './locales/index.js';
 				];
 			const setSearchPlaceholder = (key: StringKey) => {
 				picker.setAttribute('data-i18n-attr-placeholder', key);
+				picker.setAttribute('data-i18n-attr-aria-label', key);
 				picker.placeholder = t(key);
+				picker.setAttribute('aria-label', t(key));
 			};
 			const baseSearchControls = createDropdown({
 				labelKey: 'pickerSearchType',
@@ -2696,6 +2810,8 @@ import './locales/index.js';
 				initialValue: 'name',
 				buttonClass: 'searchselector',
 				onSelect: item => {
+					picker.value = '';
+					selectedFilter = '';
 					setSearchPlaceholder(item.placeholderKey);
 					refreshPicker();
 				},
@@ -2734,8 +2850,6 @@ import './locales/index.js';
 			showAllIngredients.setAttribute('aria-controls', dropdown.id);
 			dropdown.setAttribute('role', 'listbox');
 			picker.setAttribute('role', 'combobox');
-			picker.setAttribute('data-i18n-attr-aria-label', 'searchPlaceholderName');
-			picker.setAttribute('aria-label', t('searchPlaceholderName'));
 			picker.setAttribute('aria-autocomplete', 'list');
 			picker.setAttribute('aria-expanded', 'true');
 			picker.setAttribute('aria-controls', dropdown.id);
@@ -2889,7 +3003,10 @@ import './locales/index.js';
 			feedbackSpace.append(feedbackHeader, feedbackSizing, pickerStatus);
 			searchRow.parentNode!.insertBefore(feedbackSpace, parent.parentElement!);
 
-			picker.addEventListener('input', event => refreshPicker(!event.isComposing));
+			picker.addEventListener('input', event => {
+				selectedFilter = '';
+				refreshPicker(!event.isComposing);
+			});
 			picker.addEventListener('compositionstart', cancelSearchAnnouncement);
 			picker.addEventListener('compositionend', () => updateSearchFeedback(true));
 			picker.addEventListener('keydown', event => {
@@ -2903,7 +3020,9 @@ import './locales/index.js';
 					}
 					event.preventDefault();
 					const target = options[Math.max(0, selectedResult)];
-					if (event.ctrlKey || event.metaKey) {
+					if ('selectFilter' in target) {
+						target.selectFilter();
+					} else if (event.ctrlKey || event.metaKey) {
 						removeAllCopies(target.key, target.element);
 					} else {
 						pickItem(target.key, target.element, event.shiftKey);

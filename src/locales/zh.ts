@@ -304,6 +304,7 @@ export const dict = {
 	searchPlaceholderName: '过滤食材',
 	searchPlaceholderTag: '英文标签：meat、veggie、fruit、egg、monster…',
 	searchPlaceholderRecipe: '查找配方所用食材',
+	ingredientFilterOptions: '请选择筛选条件（{count} 项）。',
 
 	calculateRecipes: '计算高效配方（可能耗时）',
 	clearResults: '清除结果',
@@ -411,6 +412,7 @@ export const dict = {
 	tableHunger: '饥饿',
 	tableHungerGain: '饥饿+',
 	tableSanity: '理智',
+	tableSanityGain: '理智+',
 	tablePerish: '保鲜时间',
 	tableCookTime: '烹饪时间',
 	tablePriority: '优先级',
@@ -426,6 +428,7 @@ export const dict = {
 	tableModeHint: '需要对应 DLC 或游戏模式',
 	tableHealthGainHint: '相较于食材获得的生命增益',
 	tableHungerGainHint: '相较于食材获得的饥饿增益',
+	tableSanityGainHint: '相较于食材获得的理智增益',
 
 	aboutHeading: '关于本指南',
 	aboutIntro:

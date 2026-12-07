@@ -341,6 +341,7 @@ export const dict = {
 	searchPlaceholderName: 'Filtrar ingredientes',
 	searchPlaceholderTag: 'En inglés: meat, veggie, fruit, egg, monster…',
 	searchPlaceholderRecipe: 'Buscar ingredientes usados en una receta',
+	ingredientFilterOptions: 'Elige un filtro ({count} opciones).',
 
 	calculateRecipes: 'Calcular recetas eficientes (puede tardar)',
 	clearResults: 'Limpiar resultados',
@@ -461,6 +462,7 @@ export const dict = {
 	tableHunger: 'Hambre',
 	tableHungerGain: 'Hambre+',
 	tableSanity: 'Cordura',
+	tableSanityGain: 'Cordura+',
 	tablePerish: 'Caducidad',
 	tableCookTime: 'Tiempo de cocción',
 	tablePriority: 'Prioridad',
@@ -476,6 +478,7 @@ export const dict = {
 	tableModeHint: 'DLC o modo de juego requerido',
 	tableHealthGainHint: 'Salud ganada en comparación con los ingredientes',
 	tableHungerGainHint: 'Hambre ganada en comparación con los ingredientes',
+	tableSanityGainHint: 'Cordura ganada en comparación con los ingredientes',
 
 	aboutHeading: 'Acerca de esta guía',
 	aboutIntro:

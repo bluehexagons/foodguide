@@ -314,6 +314,7 @@ export const dict = {
 	searchPlaceholderName: 'Filtrar ingredientes',
 	searchPlaceholderTag: 'Em inglês: meat, veggie, fruit, egg, monster…',
 	searchPlaceholderRecipe: 'Encontrar ingredientes usados em uma receita',
+	ingredientFilterOptions: 'Escolha um filtro ({count} opções).',
 	calculateRecipes: 'Calcular receitas eficientes (pode demorar)',
 	clearResults: 'Limpar resultados',
 	calculating: 'Calculando...',
@@ -438,6 +439,7 @@ export const dict = {
 	tableHunger: 'Fome',
 	tableHungerGain: 'Fome+',
 	tableSanity: 'Sanidade',
+	tableSanityGain: 'Sanidade+',
 	tablePerish: 'Validade',
 	tableCookTime: 'Tempo de cozimento',
 	tablePriority: 'Prioridade',
@@ -456,6 +458,7 @@ export const dict = {
 	tableModeHint: 'Requer DLC ou modo de jogo',
 	tableHealthGainHint: 'Vida ganha em comparação aos ingredientes',
 	tableHungerGainHint: 'Fome ganha em comparação aos ingredientes',
+	tableSanityGainHint: 'Sanidade ganha em comparação aos ingredientes',
 	aboutHeading: 'Sobre este guia',
 	aboutIntro:
 		'Esta é uma ferramenta não oficial para ajudar a evitar a fome em <a href="https://www.klei.com/games/dont-starve" target="_blank" rel="noopener">Don\'t Starve</a>, um jogo implacável de sobrevivência na natureza, cheio de ciência e magia, da <a href="https://klei.com/" target="_blank" rel="noopener">Klei Entertainment</a>.',

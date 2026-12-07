@@ -59,10 +59,13 @@ no valid recipe. The table reports the group range and total matching combinatio
 Use the search boxes above long filter lists to find a specific filter.
 **Reset filters** restores the analysis's original filters, including the Statistics
 Analyzer's default exclusions, and returns to the first overview page.
-Stat gains show absolute changes; percentages appear when the ingredient baseline
-is nonzero.
+Health+, Hunger+, and Sanity+ compare the dish with the best prepared values of
+its individual ingredients. Percentages appear when the ingredient baseline is
+nonzero. On narrow screens, use the column controls to show Sanity and Sanity+.
 
-Ingredient searches accept display names and game identifiers, with spaces or
+In the Simulator and Discovery, switch the ingredient search to **Tag** or
+**Recipe** to browse filters. Choose a tag or a recipe to show its matching
+ingredients. Ingredient searches also accept display names and game identifiers, with spaces or
 underscores between words. For example, `mushroom` finds Red, Green, and Blue Caps
 and their cooked forms. Use `tag:meat` to filter by a food tag or
 `recipe:butter muffin` to find ingredients for an exact recipe name.

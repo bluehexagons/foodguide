@@ -419,6 +419,20 @@ table tr.highlighted .name-cell::before {
 	grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
 }
 
+.ingredientdropdown .ingredient-options.tag-filter-options {
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr));
+}
+
+.ingredientdropdown .tag-filter-options .item {
+	height: auto;
+	min-width: 0;
+	padding: 4px 8px;
+}
+
+.tag-filter-label {
+	overflow-wrap: anywhere;
+}
+
 .ingredientdropdown.hidetext.density-cozy .item {
 	min-height: 64px;
 	padding: 8px;

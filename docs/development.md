@@ -1,6 +1,6 @@
 # Development
 
-Use Node.js 26.13.1 or a newer Node 26 release. Run `nvm use` to select the CI
+Use Node.js 26.15.0 or a newer Node 26 release. Run `nvm use` to select the CI
 major, install the lockfile with `npm ci --ignore-scripts`, and install
 the test browsers with `npx playwright install chromium firefox`. On Linux,
 `npx playwright install --with-deps chromium firefox` also installs their system

@@ -10,7 +10,7 @@ npm run generate-sprites
 ```
 
 `generate-sprites` compiles the TypeScript modules before generating the artwork.
-Use Node.js 26.13.1 or a newer Node 26 release and include development
+Use Node.js 26.15.0 or a newer Node 26 release and include development
 dependencies. Sharp is required to generate the sprite assets.
 Serve `index.html` as the directory index so the guide opens
 without a filename, for example `https://foodguide.bluehexagons.com/#discovery?game=together`.

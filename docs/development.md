@@ -94,7 +94,17 @@ The full suite includes 294 accessibility scans per browser plus layout and
 interaction matrices. It can take tens of minutes on a busy VM. It reports
 progress after each panel, including theme, locale, viewport mode, and completed
 scan count. Use focused checks while editing and avoid rerunning
-successful suites unless a later change affects their coverage. Keep CI smoke
+successful suites unless a later change affects their coverage.
+
+Each display, theme, and locale in the accessibility audit is a separate test, so
+a name filter can select or resume part of it. One browser suite can keep a small
+machine busy; run suites one at a time there:
+
+```bash
+node --test --test-name-pattern='^accessibility audit: touch' tests/browser-smoke.js
+```
+
+Keep CI smoke
 scenarios small; broad coverage belongs in the developer-run suite.
 
 `PLAYWRIGHT_EXECUTABLE_PATH` selects an existing Chromium executable and is ignored
@@ -129,6 +139,7 @@ Go is unavailable; the application itself does not require Go.
 | `src/ingredient-sort.ts`, `src/ingredient-groups.ts`                  | Picker relevance, explicit sorting, and disjoint groups.       |
 | `src/ingredient-cooking.ts`                                           | Curated cooking views and recipe specialty preservation.       |
 | `src/number-format.ts`                                                | Signed value formatting with fraction glyphs.                  |
+| `src/food-stats.ts`                                                   | Character-adjusted food stats and changes from cooking.        |
 | `src/preferences.ts`                                                  | Saved-state validation, legacy migration, and storage access.  |
 | `src/navigation.ts`, `src/entry-redirect.ts`                          | Shareable fragment routes and legacy `.htm` link preservation. |
 | `src/tab-storage.ts`                                                  | Tab-local working snapshots and last-used defaults.            |

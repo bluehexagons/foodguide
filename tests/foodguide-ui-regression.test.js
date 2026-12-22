@@ -35,19 +35,4 @@ describe('foodguide UI regressions', () => {
 		assert.match(dropdownSource, /export const createDropdownFactory/);
 		assert.match(dropdownSource, /Unable to save preference/);
 	});
-
-	it('applies raw and cooked stat multipliers when showing cooking deltas', () => {
-		assert.match(
-			foodguideSource,
-			/const rawHealth = \(\(itemMods\.health \?\? item\.health\) \|\| 0\) \* mult;/,
-		);
-		assert.match(
-			foodguideSource,
-			/const rawHunger = \(\(itemMods\.hunger \?\? item\.hunger\) \|\| 0\) \* mult;/,
-		);
-		assert.match(
-			foodguideSource,
-			/const rawSanity = \(\(itemMods\.sanity \?\? item\.sanity\) \|\| 0\) \* mult;/,
-		);
-	});
 });

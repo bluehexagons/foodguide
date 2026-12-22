@@ -378,7 +378,7 @@ export const dict = {
 	noteSpeedBonusForSecondsDays: '提供{speed}点移速加成（{percent}），持续{seconds}秒（{days}天）',
 	noteHayfeverSecondsDays: '防止花粉症{seconds}秒（{days}天）',
 	noteProducesAndHealsOverMinutes: '每次产出{count}份；在{minutes}分钟内恢复{health}生命值',
-	noteIncreasesTemperatureByDegreesInSeconds: '在{seconds}秒内提高{degrees}度温度。',
+	noteIncreasesTemperatureByDegreesInSeconds: '在{seconds}秒内提高{degrees}度温度',
 	noteRestoresSanityOverMinutes: '在{minutes}分钟内恢复{sanity}点理智',
 	noteLowersTemperatureByDegreesOverSeconds: '在{seconds}秒内降低{degrees}度温度',
 	noteRaisesTemperatureByDegreesOverSeconds: '在{seconds}秒内提高{degrees}度温度',
@@ -481,7 +481,7 @@ export const dict = {
 	gameInfoWarly:
 		'<strong>沃利</strong> 是一名厨师角色，只能在海难、哈姆雷特和 DST 中游玩。在海难中，他制作配方时菜肴更具饱腹感，而生吃、晒干或简单烹饪时效果较弱。他还有其他角色无法使用的独特配方。',
 	gameInfoWebber:
-		'<strong>韦伯</strong> 是人蛛混血角色，在所有游戏版本中均可游玩。他可以安全食用怪物食物，不会受到不良影响，并且可以将生肉视为熟肉（获得全部生命且无理智惩罚）。他也是唯一可以自然与蜘蛛结成同伴的角色。',
+		'<strong>韦伯</strong> 是人蛛混血角色，可在巨人国、海难、哈姆雷特和 DST 中游玩。他可以安全食用怪物食物，不会受到不良影响，并且可以将生肉视为熟肉（获得全部生命且无理智惩罚）。他也是唯一可以自然与蜘蛛结成同伴的角色。',
 	gameInfoWigfrid:
 		'<strong>薇格弗德</strong> 来自巨人国，在饥荒联机版中可玩。她是一名舞台演员，只吃肉类。在饥荒联机版中她还能吃“甜食”，如太妃糖、彩虹糖豆和伏特羊肉冻。',
 	gameInfoFavoritesHeading: '最爱食物（DST）',

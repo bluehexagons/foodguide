@@ -9,6 +9,7 @@ import type {
 	RecipeData,
 	FoodCollection,
 	RecipeCollection,
+	Stat,
 } from './models.js';
 import type { SortableTable } from './sortable-table.js';
 import type { StringKey } from './strings.js';
@@ -29,6 +30,7 @@ import { createAnalysisFilters } from './analysis-filters.js';
 import { formatSignedValue, formatStatGain, percentageGain } from './number-format.js';
 import { getCollectionItem } from './collection.js';
 import { bindActivation } from './activation.js';
+import { adjustedStat, cookedStatChange } from './food-stats.js';
 
 declare global {
 	interface Window {
@@ -676,48 +678,31 @@ import './locales/index.js';
 	const formatToDays = (value: number) =>
 		t('durationToDays', { count: value, unit: durationUnit('day', value) });
 
+	const statContext = () => ({
+		statMultipliers,
+		modifyItem: characterFoodModifiers.modifyItem,
+		modeMask,
+	});
+
+	const formatFoodStat = (item: Food, key: Stat) => {
+		const value = formatSignedValue(adjustedStat(item, key, statContext()));
+		const change = cookedStatChange(item, key, statContext());
+		return change ? `${value || '0'} (${formatSignedValue(change)})` : value;
+	};
+
 	const makeFoodRow = (item: Food) => {
-		const mult = statMultipliers[item.preparationType];
-		const itemMods =
-			'preparationType' in item ? characterFoodModifiers.modifyItem(item, modeMask) : {};
-		let health = formatSignedValue((itemMods.health ?? item.health ?? NaN) * mult);
-		let hunger = formatSignedValue((itemMods.hunger ?? item.hunger ?? NaN) * mult);
-		let sanity = isNaN(Number(item.sanity))
-			? ''
-			: (itemMods.sanity ?? item.sanity ?? NaN) * mult;
 		let perish = formatPerish(item.perish);
 
-		if (item.cook) {
-			const cookmult = statMultipliers[item.cook.preparationType];
-			const cookMods = characterFoodModifiers.modifyItem(item.cook, modeMask);
-
-			if ((item.cook.health || 0) !== (item.health || 0)) {
-				const rawHealth = ((itemMods.health ?? item.health) || 0) * mult;
-				const cookedHealth = ((cookMods.health ?? item.cook.health) || 0) * cookmult;
-				health = `${health === '' ? '0' : health} (${formatSignedValue(cookedHealth - rawHealth)})`;
-			}
-			if ((item.cook.hunger || 0) !== (item.hunger || 0)) {
-				const rawHunger = ((itemMods.hunger ?? item.hunger) || 0) * mult;
-				const cookedHunger = ((cookMods.hunger ?? item.cook.hunger) || 0) * cookmult;
-				hunger = `${hunger === '' ? '0' : hunger} (${formatSignedValue(cookedHunger - rawHunger)})`;
-			}
-			if ((item.cook.sanity || 0) !== (item.sanity || 0)) {
-				const rawSanity = ((itemMods.sanity ?? item.sanity) || 0) * mult;
-				const cookedSanity = ((cookMods.sanity ?? item.cook.sanity) || 0) * cookmult;
-				sanity = `${sanity === '' ? '0' : sanity} (${formatSignedValue(cookedSanity - rawSanity)})`;
-			}
-			if ((item.cook.perish || 0) !== (item.perish || 0)) {
-				const dayDifference =
-					((item.cook.perish || 0) - (item.perish || 0)) / total_day_time;
-				if (isNaN(dayDifference)) {
-					perish += ` (${t('durationToNever')})`;
-				} else {
-					perish += ` (${
-						item.perish
-							? formatSignedValue(dayDifference)
-							: formatToDays(Number(item.cook.perish) / total_day_time)
-					})`;
-				}
+		if (item.cook && (item.cook.perish || 0) !== (item.perish || 0)) {
+			const dayDifference = ((item.cook.perish || 0) - (item.perish || 0)) / total_day_time;
+			if (isNaN(dayDifference)) {
+				perish += ` (${t('durationToNever')})`;
+			} else {
+				perish += ` (${
+					item.perish
+						? formatSignedValue(dayDifference)
+						: formatToDays(Number(item.cook.perish) / total_day_time)
+				})`;
 			}
 		}
 
@@ -725,9 +710,9 @@ import './locales/index.js';
 			'td',
 			item.img ? `${item.img}:${itemName(item)}` : '',
 			fandomHref(item.name, itemName(item)),
-			health,
-			hunger,
-			sanity,
+			formatFoodStat(item, 'health'),
+			formatFoodStat(item, 'hunger'),
+			formatFoodStat(item, 'sanity'),
 			perish,
 			item.info || '',
 			('modeNode' in item && item.modeNode) || '',
@@ -739,26 +724,19 @@ import './locales/index.js';
 			(key === 'health' || key === 'hunger' || key === 'sanity') &&
 			'preparationType' in item
 		) {
-			const mods = characterFoodModifiers.modifyItem(item, modeMask);
-			let value = mods[key] ?? item[key];
-			if (
-				value === undefined &&
-				'cook' in item &&
-				item.cook &&
-				(item.cook[key] || 0) !== (item[key] || 0)
-			) {
-				// Food rows show a zero baseline when a cooked-stat change is available.
-				value = 0;
-			}
-			return (value ?? NaN) * (statMultipliers[item.preparationType] ?? 1);
+			const value = adjustedStat(item, key, statContext());
+			// Food rows show a zero baseline when a cooked-stat change is available.
+			return isNaN(value) && 'cook' in item && cookedStatChange(item, key, statContext())
+				? 0
+				: value;
 		}
 		return Number(Reflect.get(item, key));
 	};
 
 	const makeRecipeRow = (item: CalculatorRow, health = NaN, hunger = NaN, sanity = NaN) => {
-		const mult = 'preparationType' in item ? (statMultipliers[item.preparationType] ?? 1) : 1;
-		const itemMods =
-			'preparationType' in item ? characterFoodModifiers.modifyItem(item, modeMask) : {};
+		const isDish = 'preparationType' in item;
+		const mult = isDish ? (statMultipliers[item.preparationType] ?? 1) : 1;
+		const itemMods = isDish ? characterFoodModifiers.modifyItem(item, modeMask) : {};
 		const ihealth = (itemMods.health ?? item.health ?? NaN) * mult;
 		const ihunger = (itemMods.hunger ?? item.hunger ?? NaN) * mult;
 		const isanity = (itemMods.sanity ?? item.sanity ?? NaN) * mult;
@@ -770,8 +748,9 @@ import './locales/index.js';
 			formatSignedValue(ihealth) + pct(health, ihealth),
 			formatSignedValue(ihunger) + pct(hunger, ihunger),
 			isNaN(isanity) ? '' : formatSignedValue(isanity) + pct(sanity, isanity),
-			formatPerish(item.perish),
-			formatSeconds((item.cooktime * base_cook_time + 0.5) | 0),
+			// Ingredient totals are not dishes, so they have no freshness or cooking time.
+			isDish ? formatPerish(item.perish) : '',
+			isDish ? formatSeconds((item.cooktime * base_cook_time + 0.5) | 0) : '',
 			item.priority || '0',
 			('requires' in item && item.requires) || '',
 			('note' in item && item.note) || '',
@@ -829,7 +808,8 @@ import './locales/index.js';
 			if (navigateToFood) {
 				setTab('foodlist');
 			}
-			highlightFoods(name, { toggle: true });
+			// Links inside the food list toggle; links from other sections always show matches.
+			highlightFoods(name, { toggle: !navigateToFood });
 		}
 	};
 

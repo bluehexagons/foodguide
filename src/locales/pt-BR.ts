@@ -403,7 +403,7 @@ export const dict = {
 	noteProducesAndHealsOverMinutes:
 		'A receita produz {count}; recupera {health} de vida ao longo de {minutes} minutos',
 	noteIncreasesTemperatureByDegreesInSeconds:
-		'Aumenta a temperatura em {degrees} graus em {seconds} segundos.',
+		'Aumenta a temperatura em {degrees} graus em {seconds} segundos',
 	noteRestoresSanityOverMinutes: 'Recupera {sanity} de sanidade ao longo de {minutes} min',
 	noteLowersTemperatureByDegreesOverSeconds:
 		'Diminui a temperatura em {degrees} graus ao longo de {seconds} segundos',
@@ -511,7 +511,7 @@ export const dict = {
 	gameInfoWarly:
 		'<strong>Warly</strong> é um personagem cozinheiro que só pode ser jogado em Shipwrecked, Hamlet e DST. Em Shipwrecked, suas refeições saciam mais quando preparadas como receitas, mas são menos eficazes cruas, secas ou cozidas. Ele também tem receitas exclusivas indisponíveis para outros personagens.',
 	gameInfoWebber:
-		'<strong>Webber</strong> é um híbrido de humano e aranha jogável em todas as versões do jogo. Ele pode comer Comidas de Monstro sem efeitos negativos e comer Carne Crua como se estivesse cozida (com todo o benefício de vida e sem penalidade de sanidade). Também é o único personagem que pode fazer amizade naturalmente com aranhas.',
+		'<strong>Webber</strong> é um híbrido de humano e aranha jogável em Reign of Giants, Shipwrecked, Hamlet e DST. Ele pode comer Comidas de Monstro sem efeitos negativos e comer Carne Crua como se estivesse cozida (com todo o benefício de vida e sem penalidade de sanidade). Também é o único personagem que pode fazer amizade naturalmente com aranhas.',
 	gameInfoWigfrid:
 		"<strong>Wigfrid</strong> é uma personagem de Reign of Giants disponível em Don't Starve Together. Ela é uma artista teatral que só come carne. Em Don't Starve Together, também pode comer “guloseimas” como Balinha, Jujubas e Chaudfroid de Bode Elétrico.",
 	gameInfoFavoritesHeading: 'Comidas favoritas (DST)',

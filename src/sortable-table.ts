@@ -75,6 +75,7 @@ const statHeaders = new Set([
 	'Hunger',
 	'Hunger+',
 	'Sanity',
+	'Sanity+',
 	'Perish',
 	'Cook Time',
 	'Priority',

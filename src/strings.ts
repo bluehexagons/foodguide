@@ -429,7 +429,7 @@ const defaultStrings = {
 	noteProducesAndHealsOverMinutes:
 		'Recipe produces {count}; heals {health} health over {minutes} minutes',
 	noteIncreasesTemperatureByDegreesInSeconds:
-		'Increases temperature by {degrees} degrees in {seconds} seconds.',
+		'Increases temperature by {degrees} degrees in {seconds} seconds',
 	noteRestoresSanityOverMinutes: 'Restores {sanity} sanity over {minutes} min',
 	noteLowersTemperatureByDegreesOverSeconds:
 		'Lowers temperature by {degrees} degrees over {seconds} seconds',
@@ -549,7 +549,7 @@ const defaultStrings = {
 	gameInfoWarly:
 		'<strong>Warly</strong> is a chef character who can only be played in Shipwrecked, Hamlet, and DST. In Shipwrecked, his meals are more filling when prepared as recipes but less effective when eaten raw, dried, or cooked. He also has access to unique recipes not available to other characters.',
 	gameInfoWebber:
-		'<strong>Webber</strong> is a spider-human hybrid who can be played in all game versions. He can safely eat Monster Foods without any adverse health effects, and can eat Raw Meat as if it were cooked (with full health and no sanity penalty). He is also the only character who can naturally befriend Spiders.',
+		'<strong>Webber</strong> is a spider-human hybrid who can be played in Reign of Giants, Shipwrecked, Hamlet, and DST. He can safely eat Monster Foods without any adverse health effects, and can eat Raw Meat as if it were cooked (with full health and no sanity penalty). He is also the only character who can naturally befriend Spiders.',
 	gameInfoWigfrid:
 		'<strong>Wigfrid</strong> is a character from Reign of Giants available in Don\'t Starve Together. She is a stage performer who only eats meat. In Don\'t Starve Together, she can also eat "goodies" such as Taffy, Jellybeans, and Volt Goat Chaud-Froid.',
 	gameInfoFavoritesHeading: 'Favorite Foods (DST)',

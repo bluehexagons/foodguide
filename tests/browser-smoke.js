@@ -1999,187 +1999,174 @@ test('analysis that finishes during resume retains its completion message', asyn
 	assert.deepEqual(diagnostics, []);
 });
 
-test('accessibility audit covers visible panels, menus, and analyzer results', async t => {
+// Each combination is an independent test, so name filters can split the audit between processes.
+const auditAccessibility = async (t, { display, options, theme, locale }) => {
 	const { baseUrl, browser } = await createBrowserFixture(t);
 	const findings = [];
 	let scans = 0;
-	for (const options of [
-		{},
-		{ hasTouch: true, isMobile: true, viewport: { width: 320, height: 812 } },
-		{ forcedColors: 'active' },
-	]) {
-		const page = await createSavedPage(
-			browser,
-			baseUrl,
-			{
-				version: 'together',
-				pickers: [
-					['meat', 'berries', 'berries', 'berries'],
-					['meat', 'berries'],
-				],
-			},
-			options,
+	const page = await createSavedPage(
+		browser,
+		baseUrl,
+		{
+			version: 'together',
+			pickers: [
+				['meat', 'berries', 'berries', 'berries'],
+				['meat', 'berries'],
+			],
+		},
+		options,
+	);
+	page.setDefaultTimeout(15_000);
+	await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+	await page.evaluate(axe.source);
+	const audit = async context => {
+		await page.waitForFunction(() =>
+			document.getAnimations().every(animation => animation.playState !== 'running'),
 		);
-		page.setDefaultTimeout(15_000);
-		await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
-		await page.evaluate(axe.source);
-		const audit = async context => {
-			await page.waitForFunction(() =>
-				document.getAnimations().every(animation => animation.playState !== 'running'),
-			);
-			const violations = await page.evaluate(async () => {
-				const { violations } = await window.axe.run();
-				return violations.map(({ id, nodes }) => ({
-					id,
-					nodes: nodes
-						.slice(0, 3)
-						.map(({ target, failureSummary }) => ({ target, failureSummary })),
-				}));
+		const violations = await page.evaluate(async () => {
+			const { violations } = await window.axe.run();
+			return violations.map(({ id, nodes }) => ({
+				id,
+				nodes: nodes
+					.slice(0, 3)
+					.map(({ target, failureSummary }) => ({ target, failureSummary })),
+			}));
+		});
+		scans++;
+		if (violations.length) {
+			findings.push({
+				touch: !!options.hasTouch,
+				forcedColors: !!options.forcedColors,
+				...context,
+				violations,
 			});
-			scans++;
-			if (violations.length) {
-				findings.push({
-					touch: !!options.hasTouch,
-					forcedColors: !!options.forcedColors,
-					...context,
-					violations,
-				});
-			}
-		};
-		for (const theme of ['light', 'dark']) {
-			await page.emulateMedia({
-				colorScheme: theme,
-				forcedColors: options.forcedColors || 'none',
-			});
-			// Media-query change events are asynchronous; let the automatic theme settle
-			// before deciding whether a saved manual theme needs to be toggled.
-			await page.evaluate(
-				() =>
-					new Promise(resolve =>
-						requestAnimationFrame(() => requestAnimationFrame(resolve)),
-					),
+		}
+	};
+	await page.emulateMedia({
+		colorScheme: theme,
+		forcedColors: options.forcedColors || 'none',
+	});
+	// Media-query change events are asynchronous; let the automatic theme settle
+	// before deciding whether a saved manual theme needs to be toggled.
+	await page.evaluate(
+		() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+	);
+	if ((await page.locator('html').getAttribute('data-theme')) !== theme) {
+		await page.locator('#theme-toggle').click();
+	}
+	await page.locator('#language-picker').selectOption(locale);
+	for (const tab of [
+		'simulator',
+		'discovery',
+		'foodlist',
+		'crockpot',
+		'statistics',
+		'about',
+		'gameinfo',
+	]) {
+		await page.locator(`#navbar [data-tab="${tab}"]`).click();
+		if (tab === 'discovery') {
+			const calculate = page.locator('#makable .makablebutton');
+			await calculate.press('Enter');
+			await page.waitForFunction(
+				() => !document.querySelector('#makable .makablebutton').disabled,
 			);
-			if ((await page.locator('html').getAttribute('data-theme')) !== theme) {
-				await page.locator('#theme-toggle').click();
+			assert.equal(await calculate.evaluate(e => e === document.activeElement), true);
+		}
+		if (tab === 'statistics') {
+			await page.locator('#statistics .makablebutton').click();
+			await page.locator('#statistics .pauseButton').click();
+		}
+		await audit({ theme, locale, tab });
+		if (tab === 'discovery') {
+			const filters = page.locator('#makable .foodFilter .analysis-filter');
+			for (let index = 0; index < (await filters.count()); index++) {
+				await filters.nth(index).click();
+				await filters.nth(index).click();
 			}
-			for (const locale of options.hasTouch || options.forcedColors
-				? ['en']
-				: ['en', 'es', 'zh', 'ru', 'pt-BR']) {
-				await page.locator('#language-picker').selectOption(locale);
-				for (const tab of [
-					'simulator',
-					'discovery',
-					'foodlist',
-					'crockpot',
-					'statistics',
-					'about',
-					'gameinfo',
-				]) {
-					await page.locator(`#navbar [data-tab="${tab}"]`).click();
-					if (tab === 'discovery') {
-						const calculate = page.locator('#makable .makablebutton');
-						await calculate.press('Enter');
-						await page.waitForFunction(
-							() => !document.querySelector('#makable .makablebutton').disabled,
-						);
-						assert.equal(
-							await calculate.evaluate(e => e === document.activeElement),
-							true,
-						);
-					}
-					if (tab === 'statistics') {
-						await page.locator('#statistics .makablebutton').click();
-						await page.locator('#statistics .pauseButton').click();
-					}
-					await audit({ theme, locale, tab });
-					if (tab === 'discovery') {
-						const filters = page.locator('#makable .foodFilter .analysis-filter');
-						for (let index = 0; index < (await filters.count()); index++) {
-							await filters.nth(index).click();
-							await filters.nth(index).click();
-						}
-						assert.equal(
-							await page.locator('#makable .table-empty-row').isVisible(),
-							true,
-						);
-						await audit({ theme, locale, tab, filters: 'no matches' });
-						for (let index = 0; index < (await filters.count()); index++) {
-							await filters.nth(index).click();
-						}
-					}
-					if (tab === 'simulator') {
-						for (const buttonClass of [
-							'searchselector',
-							'displaymodeingredients:not(.densityingredients)',
-							'densityingredients',
-							'sortingredients',
-							'groupingredients',
-							'cookingingredients',
-						]) {
-							await page.locator(`#simulator button.${buttonClass}`).click();
-							await audit({ theme, locale, tab, menu: buttonClass });
-							await page.keyboard.press('Escape');
-						}
-						for (const grouping of ['type', 'preparation']) {
-							await page.locator('#simulator .groupingredients').click();
-							await page
-								.locator(
-									`#simulator [role=menuitemradio][data-value="${grouping}"]`,
-								)
-								.click();
-							await audit({ theme, locale, tab, grouping });
-						}
-						await page.locator('#simulator .groupingredients').click();
-						await page
-							.locator('#simulator [role=menuitemradio][data-value="none"]')
-							.click();
-						for (const cooking of ['practical', 'everyday', 'all']) {
-							await page.locator('#simulator .cookingingredients').click();
-							await page
-								.locator(`#simulator [role=menuitemradio][data-value="${cooking}"]`)
-								.click();
-							if (cooking !== 'all') {
-								await audit({ theme, locale, tab, cooking });
-							}
-							if (cooking === 'everyday') {
-								await page.locator('#simulator .ingredientpicker').fill('Butter');
-								await audit({
-									theme,
-									locale,
-									tab,
-									cooking,
-									search: 'hidden matches',
-								});
-								await page.locator('#simulator .clearsearchbtn').click();
-							}
-						}
-						await page.locator('#simulator .ingredientpicker').fill('zzzznomatches');
-						await audit({ theme, locale, tab, search: 'no matches' });
-						await page.locator('#simulator .clearsearchbtn').click();
-						await page.locator('#simulator .ingredientpicker').fill('Carrot');
-						await page.locator('#simulator [role=option][data-id^="carrot@"]').click();
-						await audit({ theme, locale, tab, action: 'full pot' });
-						await page.locator('#simulator .clearsearchbtn').click();
-					}
-					if (tab === 'statistics') {
-						await page.locator('#statistics .deleteButton').click();
-					}
-					const display = options.hasTouch
-						? 'touch'
-						: options.forcedColors
-							? 'forced colors'
-							: 'desktop';
-					console.info(
-						`Accessibility: ${display}, ${theme}, ${locale}, ${tab}; ${scans} scans complete`,
-					);
-				}
+			assert.equal(await page.locator('#makable .table-empty-row').isVisible(), true);
+			await audit({ theme, locale, tab, filters: 'no matches' });
+			for (let index = 0; index < (await filters.count()); index++) {
+				await filters.nth(index).click();
 			}
 		}
-		await page.close();
+		if (tab === 'simulator') {
+			for (const buttonClass of [
+				'searchselector',
+				'displaymodeingredients:not(.densityingredients)',
+				'densityingredients',
+				'sortingredients',
+				'groupingredients',
+				'cookingingredients',
+			]) {
+				await page.locator(`#simulator button.${buttonClass}`).click();
+				await audit({ theme, locale, tab, menu: buttonClass });
+				await page.keyboard.press('Escape');
+			}
+			for (const grouping of ['type', 'preparation']) {
+				await page.locator('#simulator .groupingredients').click();
+				await page
+					.locator(`#simulator [role=menuitemradio][data-value="${grouping}"]`)
+					.click();
+				await audit({ theme, locale, tab, grouping });
+			}
+			await page.locator('#simulator .groupingredients').click();
+			await page.locator('#simulator [role=menuitemradio][data-value="none"]').click();
+			for (const cooking of ['practical', 'everyday', 'all']) {
+				await page.locator('#simulator .cookingingredients').click();
+				await page
+					.locator(`#simulator [role=menuitemradio][data-value="${cooking}"]`)
+					.click();
+				if (cooking !== 'all') {
+					await audit({ theme, locale, tab, cooking });
+				}
+				if (cooking === 'everyday') {
+					await page.locator('#simulator .ingredientpicker').fill('Butter');
+					await audit({
+						theme,
+						locale,
+						tab,
+						cooking,
+						search: 'hidden matches',
+					});
+					await page.locator('#simulator .clearsearchbtn').click();
+				}
+			}
+			await page.locator('#simulator .ingredientpicker').fill('zzzznomatches');
+			await audit({ theme, locale, tab, search: 'no matches' });
+			await page.locator('#simulator .clearsearchbtn').click();
+			await page.locator('#simulator .ingredientpicker').fill('Carrot');
+			await page.locator('#simulator [role=option][data-id^="carrot@"]').click();
+			await audit({ theme, locale, tab, action: 'full pot' });
+			await page.locator('#simulator .clearsearchbtn').click();
+		}
+		if (tab === 'statistics') {
+			await page.locator('#statistics .deleteButton').click();
+		}
+		console.info(
+			`Accessibility: ${display}, ${theme}, ${locale}, ${tab}; ${scans} scans complete`,
+		);
 	}
 	t.diagnostic(`Completed ${scans} accessibility scans`);
 	assert.deepEqual(findings, [], JSON.stringify(findings, null, 2));
-});
+};
+
+for (const { display, options, locales } of [
+	{ display: 'desktop', options: {}, locales: ['en', 'es', 'zh', 'ru', 'pt-BR'] },
+	{
+		display: 'touch',
+		options: { hasTouch: true, isMobile: true, viewport: { width: 320, height: 812 } },
+		locales: ['en'],
+	},
+	{ display: 'forced colors', options: { forcedColors: 'active' }, locales: ['en'] },
+]) {
+	for (const theme of ['light', 'dark']) {
+		for (const locale of locales) {
+			test(`accessibility audit: ${display}, ${theme}, ${locale}`, t =>
+				auditAccessibility(t, { display, options, theme, locale }));
+		}
+	}
+}
 
 // Vary the markup without changing the control's identity or registered listeners.
 const nestControlContents = locator =>
@@ -4676,6 +4663,131 @@ test('Warly food tables show negative fractional changes without an extra whole 
 		has: page.getByRole('link', { name: 'Green Cap', exact: true }),
 	});
 	assert.equal(await greenCap.locator('td:nth-child(3)').textContent(), '0 (-0⅞)');
+	assert.deepEqual(diagnostics, []);
+});
+
+test('food tables compare raw and cooked stats as the selected character gets them', async t => {
+	const { baseUrl, browser } = await createBrowserFixture(t);
+	const page = await browser.newPage();
+	const diagnostics = trackDiagnostics(page);
+	for (const [selection, name, expected] of [
+		// Different raw and cooked multipliers create a change that the base stats lack.
+		[
+			'game=dontstarve&dlc=shipwrecked&character=warly',
+			'Meat',
+			['0⅝ (+2)', '+17½ (+5)', '-7 (+7)'],
+		],
+		// Character rules can also remove a change.
+		['game=together&character=webber', 'Meat', ['+3', '+25', '0']],
+		['game=together&character=wigfrid', 'Carrot', ['0', '0', '0']],
+		['game=together', 'Cactus Flesh', ['-3 (+4)', '+12½', '-5 (+20)']],
+		['game=together', 'Cooked Cactus Flesh', ['+1', '+12½', '+15']],
+	]) {
+		await page.goto(
+			`${baseUrl}/#foodlist?${selection}&highlight=*${encodeURIComponent(name)}`,
+			{ waitUntil: 'networkidle' },
+		);
+		const row = page.locator('#food tr.highlighted');
+		assert.deepEqual(
+			await row.evaluate(e =>
+				Array.from(e.cells)
+					.slice(2, 5)
+					.map(cell => cell.textContent),
+			),
+			expected,
+			`${selection} ${name}`,
+		);
+	}
+	assert.deepEqual(diagnostics, []);
+});
+
+test('Discovery links keep showing their matches on repeated visits to the food list', async t => {
+	const { baseUrl, browser } = await createBrowserFixture(t);
+	const page = await browser.newPage();
+	const diagnostics = trackDiagnostics(page);
+	await page.goto(`${baseUrl}/#discovery?game=together&inventory=meat,carrot`, {
+		waitUntil: 'networkidle',
+	});
+	const meatTag = page.locator('#discoverfood button[data-link="tag:meat"]').first();
+	await meatTag.click();
+	const highlighted = page.locator('#food tr.highlighted');
+	const matches = await highlighted.count();
+	assert.ok(matches > 1);
+	await page.locator('#tab-discovery').click();
+	await meatTag.click();
+	assert.equal(await page.locator('#tab-foodlist').getAttribute('aria-selected'), 'true');
+	assert.equal(await highlighted.count(), matches);
+	await page.locator('#food button[data-link="tag:meat"]').first().click();
+	assert.equal(await highlighted.count(), 0, 'Links within the food list still toggle');
+	assert.deepEqual(diagnostics, []);
+});
+
+test('numeric headers align with their values and ingredient totals omit dish times', async t => {
+	const { baseUrl, browser } = await createBrowserFixture(t);
+	const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+	const diagnostics = trackDiagnostics(page);
+	await page.goto(
+		`${baseUrl}/#simulator?game=together&ingredients=meat,berries,berries,berries`,
+		{ waitUntil: 'networkidle' },
+	);
+	const results = page.locator('#results table').first();
+	const timesFor = name =>
+		results
+			.locator('tbody tr')
+			.filter({ hasText: name })
+			.evaluate(row => [row.cells[5].textContent, row.cells[6].textContent]);
+	assert.deepEqual(await timesFor('Total'), ['', '']);
+	assert.deepEqual(await timesFor('Potential'), ['', '']);
+	assert.deepEqual(await timesFor('Meatballs'), ['10 days', '15 secs']);
+	await page.goto(`${baseUrl}/#discovery?game=together&inventory=meat,berries`, {
+		waitUntil: 'networkidle',
+	});
+	await page.locator('#makable .makablebutton').click();
+	await page.waitForFunction(() => !document.querySelector('#makable .makablebutton').disabled);
+	assert.deepEqual(
+		await page.locator('#makable table').evaluate(table => {
+			const row = table.querySelector('tbody tr:has(.analysis-ingredients)');
+			return Array.from(table.tHead.rows[0].cells)
+				.map((cell, index) => [cell, row.cells[index]])
+				.filter(([, value]) => value.classList.contains('numeric-cell'))
+				.map(([cell]) => [cell.textContent, getComputedStyle(cell).textAlign]);
+		}),
+		['Health', 'Health+', 'Hunger', 'Hunger+', 'Sanity', 'Sanity+'].map(name => [
+			name,
+			'right',
+		]),
+	);
+	assert.deepEqual(diagnostics, []);
+});
+
+test('phone recipe tables give requirements enough width to stay readable', async t => {
+	const { baseUrl, browser } = await createBrowserFixture(t);
+	const page = await createSavedPage(
+		browser,
+		baseUrl,
+		{ version: 'together', pickers: [['meat', 'berries', 'berries', 'berries'], []] },
+		{ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } },
+	);
+	const diagnostics = trackDiagnostics(page);
+	await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+	for (const [tab, table] of [
+		['simulator', '#results table'],
+		['crockpot', '#recipes table'],
+	]) {
+		await page.locator(`#tab-${tab}`).tap();
+		const widths = await page
+			.locator(`${table} td:not(.icon-cell):has(> .cellRow)`)
+			.evaluateAll(cells => cells.map(cell => cell.getBoundingClientRect().width));
+		assert.ok(widths.length > 0);
+		assert.ok(
+			widths.every(width => width >= 287),
+			`${tab}: ${Math.min(...widths)}px`,
+		);
+		assert.equal(
+			await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+			true,
+		);
+	}
 	assert.deepEqual(diagnostics, []);
 });
 

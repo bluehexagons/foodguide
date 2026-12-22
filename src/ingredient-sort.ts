@@ -1,17 +1,7 @@
 import { itemName } from './strings.js';
 import type { GuideItem, Stat, StatMultipliers, ModifyItem } from './models.js';
 import { compareItemNames, compareLocalizedNames } from './table-sort.js';
-const statValue = (
-	item: GuideItem,
-	stat: Stat,
-	statMultipliers: StatMultipliers,
-	modifyItem: ModifyItem,
-	modeMask: number,
-): number => {
-	const modifiers = modifyItem(item, modeMask);
-	const value = modifiers[stat] ?? item[stat] ?? 0;
-	return value * (statMultipliers[item.preparationType] ?? 1);
-};
+import { adjustedStat } from './food-stats.js';
 
 /**
  * Returns a separately sorted ingredient list for the picker controls.
@@ -35,6 +25,8 @@ export const sortIngredients = <T extends GuideItem>(
 	},
 ): T[] => {
 	const sorted = [...items];
+	const statValue = (item: T, stat: Stat) =>
+		adjustedStat(item, stat, { statMultipliers, modifyItem, modeMask }) || 0;
 	const byName = (a: T, b: T) => compareLocalizedNames(itemName(a), itemName(b));
 
 	switch (sortType) {
@@ -65,10 +57,7 @@ export const sortIngredients = <T extends GuideItem>(
 		case 'hunger':
 		case 'sanity':
 			return sorted.sort(
-				(a, b) =>
-					statValue(b, sortType, statMultipliers, modifyItem, modeMask) -
-						statValue(a, sortType, statMultipliers, modifyItem, modeMask) ||
-					byName(a, b),
+				(a, b) => statValue(b, sortType) - statValue(a, sortType) || byName(a, b),
 			);
 		case 'perish':
 			return sorted.sort(

@@ -425,7 +425,7 @@ export const dict = {
 	noteProducesAndHealsOverMinutes:
 		'La receta produce {count}; cura {health} de salud en {minutes} minutos',
 	noteIncreasesTemperatureByDegreesInSeconds:
-		'Aumenta la temperatura en {degrees} grados en {seconds} segundos.',
+		'Aumenta la temperatura en {degrees} grados en {seconds} segundos',
 	noteRestoresSanityOverMinutes: 'Restaura {sanity} de cordura en {minutes} min',
 	noteLowersTemperatureByDegreesOverSeconds:
 		'Baja la temperatura {degrees} grados en {seconds} segundos',
@@ -533,7 +533,7 @@ export const dict = {
 	gameInfoWarly:
 		'<strong>Warly</strong> es un personaje chef que solo puede jugarse en Shipwrecked, Hamlet y DST. En Shipwrecked, sus comidas son más saciantes preparadas como recetas pero menos efectivas crudas, secas o cocinadas. También tiene acceso a recetas únicas no disponibles para otros personajes.',
 	gameInfoWebber:
-		'<strong>Webber</strong> es un híbrido humano-araña jugable en todas las versiones. Puede comer Comida de Monstruo sin efectos negativos, y come Carne Cruda como si estuviera cocinada (con toda la salud y sin penalización de cordura). Es además el único personaje que puede entablar amistad de forma natural con las Arañas.',
+		'<strong>Webber</strong> es un híbrido humano-araña jugable en Reign of Giants, Shipwrecked, Hamlet y DST. Puede comer Comida de Monstruo sin efectos negativos, y come Carne Cruda como si estuviera cocinada (con toda la salud y sin penalización de cordura). Es además el único personaje que puede entablar amistad de forma natural con las Arañas.',
 	gameInfoWigfrid:
 		'<strong>Wigfrid</strong> es un personaje de Reign of Giants disponible en Don\'t Starve Together. Es una intérprete teatral que solo come carne. En Don\'t Starve Together también puede comer "golosinas" como Caramelo masticable, Gominolas y Gelatina de cabra eléctrica.',
 	gameInfoFavoritesHeading: 'Comidas favoritas (DST)',

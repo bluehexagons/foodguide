@@ -77,8 +77,13 @@ table .icon-cell {
 }
 
 @media (max-width: 767px) {
-	/* Give food details room for several recipe links per line in the scrollable table. */
-	#food td:has(.cellRow + .cellRow) {
+	/* The table scrolls sideways, so widen linked details instead of stacking them into tall rows. */
+	td:not(.icon-cell):has(> .cellRow) {
+		min-width: min(18rem, calc(100vw - 32px));
+	}
+
+	/* Give food details room for several recipe links per line. */
+	:is(#food, #discoverfood) td:has(.cellRow + .cellRow) {
 		min-width: min(26rem, calc(100vw - 32px));
 	}
 }

@@ -344,3 +344,7 @@ button.makablebutton {
 		border-color: CanvasText;
 	}
 }
+#main[aria-busy='true'] #simulator > :not(.instructions),
+#main[aria-busy='true'] + #footer {
+	visibility: hidden;
+}

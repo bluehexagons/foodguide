@@ -3,7 +3,13 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 
-const root = fileURLToPath(new URL('../html/', import.meta.url));
+const root = fileURLToPath(
+	new URL(`../${process.argv[2] === 'dist' ? 'dist' : 'html'}/`, import.meta.url),
+);
+const { images } = JSON.parse(await readFile(join(root, 'img/sprites/sprites.json'), 'utf8'));
+// Keep originals on the server for the online fallback. The verified offline
+// build already includes the atlas and the manifest that maps these originals.
+const spriteOriginals = new Set(Object.keys(images));
 const hash = data => createHash('sha256').update(data).digest('hex');
 async function walk(directory, relative = '') {
 	const files = [];
@@ -15,6 +21,7 @@ async function walk(directory, relative = '') {
 			!path.endsWith('.d.ts') &&
 			!path.endsWith('.map') &&
 			path !== 'sw.js' &&
+			!spriteOriginals.has(path) &&
 			!path.startsWith('.')
 		) {
 			files.push({ path, hash: hash(await readFile(join(root, path))) });

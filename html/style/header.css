@@ -7,6 +7,24 @@
 	transition: background-color var(--transition-normal);
 }
 
+/* Reserve the control rows while the guide initializes their contents. */
+#content:has(> #main[aria-busy='true']) .header-top {
+	align-content: start;
+}
+#content:has(> #main[aria-busy='true']) :is(.header-language, #theme-toggle, .personal-toolbar) {
+	visibility: hidden;
+}
+@media (max-width: 767px) {
+	#content:has(> #main[aria-busy='true']) .tab-navigation > .personal-toolbar {
+		display: none;
+	}
+}
+@media (max-width: 480px) {
+	#content:has(> #main[aria-busy='true']) .header-top {
+		min-height: 92px;
+	}
+}
+
 /* Top row: title + mode selectors */
 .header-top {
 	display: flex;
@@ -257,6 +275,7 @@
 		align-items: center;
 		gap: 6px;
 		width: 100%;
+		min-height: 32px;
 	}
 	.personal-toolbar {
 		padding: 0;

@@ -122,17 +122,18 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 			}
 			watch(next.installing);
 		};
+		const scope = new URL('./', document.baseURI);
 		const register = async () => {
 			try {
 				observe(
-					await navigator.serviceWorker.register(new URL('sw.js', import.meta.url), {
+					await navigator.serviceWorker.register(new URL('sw.js', scope), {
 						updateViaCache: 'none',
 					}),
 				);
 				await ready();
 			} catch {
 				registration = await navigator.serviceWorker
-					.getRegistration(new URL('./', import.meta.url))
+					.getRegistration(scope)
 					.catch(() => undefined);
 				if (registration?.active) {
 					observe(registration);
@@ -143,7 +144,19 @@ if (location.protocol === 'https:' || location.protocol === 'http:') {
 				}
 			}
 		};
-		void register();
+		// Let the guide paint and respond before installing the full offline copy.
+		const scheduleRegistration = () => {
+			if ('requestIdleCallback' in window) {
+				window.requestIdleCallback(() => void register(), { timeout: 2000 });
+			} else {
+				setTimeout(() => void register(), 0);
+			}
+		};
+		if (document.readyState === 'complete') {
+			scheduleRegistration();
+		} else {
+			window.addEventListener('load', scheduleRegistration, { once: true });
+		}
 		retry.addEventListener('click', async () => {
 			retry.hidden = true;
 			retry.disabled = true;

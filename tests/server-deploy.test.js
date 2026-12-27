@@ -40,8 +40,9 @@ const createDeployment = async t => {
 		`import { mkdir, writeFile } from 'node:fs/promises';
 import { generated } from 'foodguide-build-tool';
 if (process.env.FOODGUIDE_TEST_FAIL_BUILD) throw new Error('Sprite generation failed');
-await mkdir('html/img/sprites', { recursive: true });
-await writeFile('html/img/sprites/sprites.json', JSON.stringify({ generated }));
+await mkdir('dist/img/sprites', { recursive: true });
+await writeFile('dist/index.html', 'current guide');
+await writeFile('dist/img/sprites/sprites.json', JSON.stringify({ generated }));
 `,
 	);
 	await writeFile(
@@ -53,7 +54,7 @@ await writeFile('html/img/sprites/sprites.json', JSON.stringify({ generated }));
 			scripts: {
 				preinstall: 'node -e "process.exit(1)"',
 				build: 'node generate.mjs',
-				'generate-sprites': 'node generate.mjs',
+				'build:site': 'node generate.mjs',
 			},
 		}),
 	);

@@ -32,17 +32,19 @@
 
 			<header class="site-header" id="site-header">
 				<div class="header-top">
-					<h1
-						class="site-title"
-						id="site-title"
-						data-i18n-attr-title="siteTitle"
-						title="Don't Starve Food Guide"
-					>
-						<span class="site-mark" aria-hidden="true"></span>
-						<span class="site-title-text" data-i18n="siteTitle"
-							>Don't Starve Food Guide</span
+					<div class="header-identity">
+						<h1
+							class="site-title"
+							id="site-title"
+							data-i18n-attr-title="siteTitle"
+							title="Don't Starve Food Guide"
 						>
-					</h1>
+							<span class="site-mark" aria-hidden="true"></span>
+							<span class="site-title-text" data-i18n="siteTitle"
+								>Don't Starve Food Guide</span
+							>
+						</h1>
+					</div>
 					<!-- Mode selectors are injected here by foodguide.js -->
 					<div class="header-language">
 						<span
@@ -56,7 +58,9 @@
 							data-i18n-attr-aria-label="languagePickerLabel"
 							title="Change language"
 							aria-label="Language"
-						></select>
+						>
+							<option>🇺🇸 English</option>
+						</select>
 					</div>
 					<button
 						id="theme-toggle"
@@ -75,6 +79,9 @@
 						<li role="presentation">
 							<a
 								href="#simulator"
+								role="tab"
+								class="selected"
+								aria-selected="true"
 								data-tab="simulator"
 								data-i18n="tabSimulator"
 								data-i18n-attr-title="tabSimulatorTitle"
@@ -86,6 +93,7 @@
 						<li role="presentation">
 							<a
 								href="#discovery"
+								role="tab"
 								data-tab="discovery"
 								data-i18n="tabDiscovery"
 								data-i18n-attr-title="tabDiscoveryTitle"
@@ -97,6 +105,7 @@
 						<li role="presentation">
 							<a
 								href="#foodlist"
+								role="tab"
 								data-tab="foodlist"
 								data-i18n="tabFoodList"
 								data-i18n-attr-title="tabFoodListTitle"
@@ -108,6 +117,7 @@
 						<li role="presentation">
 							<a
 								href="#crockpot"
+								role="tab"
 								data-tab="crockpot"
 								data-i18n="tabRecipeList"
 								data-i18n-attr-title="tabRecipeListTitle"
@@ -119,6 +129,7 @@
 						<li role="presentation">
 							<a
 								href="#statistics"
+								role="tab"
 								data-tab="statistics"
 								data-i18n="tabStatistics"
 								data-i18n-attr-title="tabStatisticsTitle"
@@ -130,6 +141,7 @@
 						<li role="presentation">
 							<a
 								href="#about"
+								role="tab"
 								data-tab="about"
 								data-i18n="tabAbout"
 								data-i18n-attr-title="tabAboutTitle"
@@ -141,6 +153,7 @@
 						<li role="presentation">
 							<a
 								href="#gameinfo"
+								role="tab"
 								data-tab="gameinfo"
 								data-i18n="tabGameInfo"
 								data-i18n-attr-title="tabGameInfoTitle"
@@ -150,6 +163,10 @@
 							</a>
 						</li>
 					</ul>
+					<div class="personal-toolbar" aria-hidden="true">
+						<button type="button" disabled><span class="ui-icon"></span>Share</button>
+						<button type="button" disabled><span class="ui-icon"></span>Options</button>
+					</div>
 					<a
 						class="game-link"
 						data-i18n-name="Don't Starve"
@@ -161,7 +178,7 @@
 				</div>
 			</header>
 
-			<main id="main" tabindex="-1">
+			<main id="main" tabindex="-1" aria-busy="true">
 				<div id="simulator">
 					<div class="instructions">
 						<h2 data-i18n="simulatorHeading">Crock Pot Simulator</h2>
@@ -189,7 +206,7 @@
 					<div id="results"></div>
 				</div>
 
-				<div id="discovery">
+				<div id="discovery" hidden>
 					<div class="instructions">
 						<h2 data-i18n="discoveryHeading">Inventory Discovery</h2>
 						<span data-i18n="discoveryBody"
@@ -225,7 +242,7 @@
 					</section>
 				</div>
 
-				<div id="foodlist">
+				<div id="foodlist" hidden>
 					<h2 class="tool-heading" data-i18n="tabFoodList">Food List</h2>
 					<div class="reference-filter">
 						<label for="food-search" data-i18n="referenceFilterLabel"
@@ -237,7 +254,7 @@
 					<div id="food"></div>
 				</div>
 
-				<div id="crockpot">
+				<div id="crockpot" hidden>
 					<h2 class="tool-heading" data-i18n="tabRecipeList">Recipe List</h2>
 					<div class="reference-filter">
 						<label for="recipes-search" data-i18n="referenceFilterLabel"
@@ -249,9 +266,9 @@
 					<div id="recipes"></div>
 				</div>
 
-				<div id="statistics"></div>
+				<div id="statistics" hidden></div>
 
-				<div id="about" class="info-page">
+				<div id="about" hidden class="info-page">
 					<div class="info-hero">
 						<div class="info-hero-icon" data-ui-icon="book"></div>
 						<div>
@@ -435,7 +452,7 @@
 						<p class="info-footnote" data-i18n="aboutBrowser"></p>
 					</section>
 				</div>
-				<div id="gameinfo" class="info-page">
+				<div id="gameinfo" hidden class="info-page">
 					<div class="info-hero">
 						<div class="info-hero-icon" data-ui-icon="leaf"></div>
 						<div>

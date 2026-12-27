@@ -373,7 +373,11 @@ export function parseSpriteManifest(value: unknown): SpriteManifest {
 		!m.rows.every(positive) ||
 		!Array.isArray(m.sheets) ||
 		m.sheets.length !== m.rows.length ||
-		!m.sheets.every(s => typeof s === 'string' && /^img\/sprites\/sheet-\d+\.png$/.test(s)) ||
+		!m.sheets.every(
+			s =>
+				typeof s === 'string' &&
+				/^img\/sprites\/sheet-\d+(?:-[a-f0-9]{16}\.webp|\.png)$/.test(s),
+		) ||
 		!m.images ||
 		typeof m.images !== 'object' ||
 		Array.isArray(m.images)

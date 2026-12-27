@@ -4,8 +4,8 @@
 #
 # This script:
 #   1. Pulls the latest code from the main branch
-#   2. Installs the locked dependencies and generates sprite assets
-#   3. Syncs the html/ directory to the nginx serving path
+#   2. Installs the locked dependencies and packages the production site
+#   3. Syncs the dist/ directory to the nginx serving path
 #
 # Use a dedicated deployment checkout: local changes are discarded on deployment.
 # Configuration can be overridden through the webhook service's environment.
@@ -31,12 +31,12 @@ git -C "$REPO_DIR" fetch origin main
 git -C "$REPO_DIR" reset --hard origin/main
 
 # Generated assets are ignored by Git and must be built before publishing.
-log "Installing dependencies and generating sprites..."
+log "Installing dependencies and building the site..."
 npm --prefix "$REPO_DIR" ci --ignore-scripts --include=dev
-npm --prefix "$REPO_DIR" run generate-sprites
+npm --prefix "$REPO_DIR" run build:site
 
-# Sync html/ to serving directory
+# Sync dist/ to serving directory
 log "Syncing files to $SERVE_DIR..."
-rsync -a --delete "$REPO_DIR/html/" "$SERVE_DIR/"
+rsync -a --delete "$REPO_DIR/dist/" "$SERVE_DIR/"
 
 log "Deployment complete."

@@ -98,7 +98,8 @@
 		"check:ci": "npm run format:check && npm run lint && npm run typecheck && npm test",
 		"test:browser:smoke": "npm run generate-sprites && node --test --test-timeout=60000 --test-name-pattern=\"^CI smoke:\" tests/browser-smoke.js tests/offline-browser.js",
 		"test:browser:localization": "npm run generate-sprites && node --test --test-name-pattern=\"^(localized game names|regional browser languages|browser preference fallback|fractional recipe requirements|picker search prompts|ingredient errors explain recovery|search feedback covers|wide tables have localized names|grouped ingredient results|Options synchronizes)\" tests/browser-smoke.js",
-		"test:offline": "npm run generate-sprites && node --test tests/offline-browser.js"
+		"test:offline": "npm run generate-sprites && node --test tests/offline-browser.js",
+		"build:site": "npm run build && node scripts/generate-sprites.js && node scripts/package-site.mjs && node scripts/generate-offline.mjs dist"
 	},
 	"keywords": [
 		"dont-starve",
@@ -120,6 +121,7 @@
 	"devDependencies": {
 		"@types/node": "^26.6.6",
 		"axe-core": "^4.14.0",
+		"esbuild": "^0.28.2",
 		"http-server": "^14.1.1",
 		"oxfmt": "^0.84.0",
 		"oxlint": "^1.99.0",

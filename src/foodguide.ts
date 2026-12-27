@@ -3,7 +3,6 @@ import type {
 	Recipe,
 	GuideItem,
 	CalculatorRow,
-	ModifyItem,
 	AnalysisRow,
 	AnalysisProgress,
 	RecipeData,
@@ -162,9 +161,6 @@ import './locales/index.js';
 	});
 	let simulatorLocaleRefresh: (() => void) | null = null;
 
-	let statMultipliers = defaultStatMultipliers;
-	let characterFoodModifiers: { modifyItem: ModifyItem } = { modifyItem: () => ({}) };
-
 	// Mode state: game version + DLC toggles + optional character
 	const preferences = createSavedStateStore({
 		getStorage: () => tabStorage,
@@ -210,6 +206,16 @@ import './locales/index.js';
 		characters,
 	);
 	let charMask = calculateCharMask(currentCharacter, currentVersion, activeDlc, characters);
+	const modeMultipliers = () =>
+		getActiveMultipliers(
+			currentVersion,
+			activeDlc,
+			currentCharacter,
+			characters,
+			defaultStatMultipliers,
+		);
+	let statMultipliers = modeMultipliers();
+	let characterFoodModifiers = getCharacterFoodModifiers(currentCharacter, characters);
 	stateWriters.push(state => {
 		state.version = currentVersion;
 		state.dlc = { giants: !!activeDlc.giants, shipwrecked: !!activeDlc.shipwrecked };
@@ -258,6 +264,7 @@ import './locales/index.js';
 			'pt-BR': '🇧🇷',
 		};
 		const codes = listLocales();
+		langPicker.replaceChildren();
 		for (const code of codes) {
 			const opt = document.createElement('option');
 			opt.value = code;
@@ -398,13 +405,7 @@ import './locales/index.js';
 			characters,
 		);
 		charMask = calculateCharMask(currentCharacter, currentVersion, activeDlc, characters);
-		statMultipliers = getActiveMultipliers(
-			currentVersion,
-			activeDlc,
-			currentCharacter,
-			characters,
-			defaultStatMultipliers,
-		);
+		statMultipliers = modeMultipliers();
 		characterFoodModifiers = getCharacterFoodModifiers(currentCharacter, characters);
 
 		updateFoodRecipes(
@@ -417,6 +418,16 @@ import './locales/index.js';
 			requireElement('statistics').replaceChildren(statisticsGrinder.element);
 		}
 
+		updateModeControls();
+
+		for (let i = 0; i < modeRefreshers.length; i++) {
+			modeRefreshers[i]();
+		}
+		personalUI?.refreshInventory();
+		saveState();
+	};
+
+	const updateModeControls = () => {
 		// Update version button states
 		const versionButtons = modePanel.querySelectorAll<HTMLElement>('.version-btn');
 		for (const btn of versionButtons) {
@@ -469,12 +480,6 @@ import './locales/index.js';
 		if (charDivider) {
 			charDivider.style.display = anyCharApplicable ? '' : 'none';
 		}
-
-		for (let i = 0; i < modeRefreshers.length; i++) {
-			modeRefreshers[i]();
-		}
-		personalUI?.refreshInventory();
-		saveState();
 	};
 
 	const { matchingNames, getSuggestions, getRecipes } = createRecipeCalculator({
@@ -565,6 +570,8 @@ import './locales/index.js';
 			activeTab.setAttribute('aria-selected', 'true');
 			activeTab.tabIndex = 0;
 			activePage.hidden = false;
+
+			openReferenceTab();
 
 			// Initialize statistics tab content on first visit
 			if (tabID === 'statistics' && !activePage.hasChildNodes()) {
@@ -783,7 +790,7 @@ import './locales/index.js';
 		) {
 			foodSearch.value = '';
 		}
-		foodTable.update(true);
+		foodTable?.update(true);
 		saveState();
 	};
 
@@ -796,7 +803,7 @@ import './locales/index.js';
 		) {
 			recipeSearch.value = '';
 		}
-		recipeTable.update(true);
+		recipeTable?.update(true);
 		saveState();
 	};
 
@@ -857,110 +864,117 @@ import './locales/index.js';
 		return row;
 	};
 
-	const foodTable = makeSortableTable({
-		captionKey: 'tabFoodList',
-		headers: {
-			'': '',
-			Name: 'name',
-			Health: 'health',
-			Hunger: 'hunger',
-			Sanity: 'sanity',
-			Perish: 'perish',
-			Info: '',
-			Mode: 'modeMask',
-		},
-		dataset: Array.from(food),
-		numericValue: tableNumericValue,
-		rowGenerator: item => addReferencePermalink(makeFoodRow(item), item, 'foodlist'),
-		defaultSort: 'name',
-		linkCallback: setFoodHighlight,
-		highlightCallback: testFoodHighlight,
-		filterCallback: item => testmode(item) && matchesNameFragment(item, foodSearch.value),
-		onRender: ({ total }) => {
-			foodMatches.textContent = foodSearch.value.trim()
-				? t('referenceMatchCount', { count: total })
-				: '';
-		},
-		columnConfig: {
-			toggleable: true,
-			columns: ['Health', 'Hunger', 'Sanity', 'Perish', 'Info', 'Mode'],
-			autoHide: getAutoHideColumns(['Sanity']),
-		},
-	});
+	let foodTable: SortableTable | undefined;
+	let recipeTable: SortableTable | undefined;
 
-	const recipeTable = makeSortableTable({
-		captionKey: 'tabRecipeList',
-		headers: {
-			'': '',
-			Name: 'name',
-			Health: 'health',
-			Hunger: 'hunger',
-			Sanity: 'sanity',
-			Perish: 'perish',
-			'Cook Time': 'cooktime',
-			'Priority:One of the highest priority recipes for a combination will be made':
-				'priority',
-			'Requires:Dim+struck items cannot be used': '',
-			Notes: '',
-			Mode: 'modeMask',
-		},
-		dataset: Array.from(recipes),
-		numericValue: tableNumericValue,
-		rowGenerator: item => addReferencePermalink(makeRecipeRow(item), item, 'crockpot'),
-		defaultSort: 'name',
-		linkCallback: setRecipeHighlight,
-		highlightCallback: testRecipeHighlight,
-		filterCallback: item => testmode(item) && matchesNameFragment(item, recipeSearch.value),
-		onRender: ({ total }) => {
-			recipeMatches.textContent = recipeSearch.value.trim()
-				? t('referenceMatchCount', { count: total })
-				: '';
-		},
-		columnConfig: {
-			toggleable: true,
-			columns: [
-				'Health',
-				'Hunger',
-				'Sanity',
-				'Perish',
-				'Cook Time',
-				'Priority',
-				'Notes',
-				'Mode',
-			],
-			autoHide: getAutoHideColumns(['Sanity', 'Cook Time', 'Notes']),
-		},
-	});
+	const createFoodTable = () =>
+		makeSortableTable({
+			captionKey: 'tabFoodList',
+			headers: {
+				'': '',
+				Name: 'name',
+				Health: 'health',
+				Hunger: 'hunger',
+				Sanity: 'sanity',
+				Perish: 'perish',
+				Info: '',
+				Mode: 'modeMask',
+			},
+			dataset: Array.from(food),
+			numericValue: tableNumericValue,
+			rowGenerator: item => addReferencePermalink(makeFoodRow(item), item, 'foodlist'),
+			defaultSort: 'name',
+			linkCallback: setFoodHighlight,
+			highlightCallback: testFoodHighlight,
+			filterCallback: item => testmode(item) && matchesNameFragment(item, foodSearch.value),
+			onRender: ({ total }) => {
+				foodMatches.textContent = foodSearch.value.trim()
+					? t('referenceMatchCount', { count: total })
+					: '';
+			},
+			columnConfig: {
+				toggleable: true,
+				columns: ['Health', 'Hunger', 'Sanity', 'Perish', 'Info', 'Mode'],
+				autoHide: getAutoHideColumns(['Sanity']),
+			},
+		});
 
-	for (const [input, table] of [
-		[foodSearch, foodTable],
-		[recipeSearch, recipeTable],
+	const createRecipeTable = () =>
+		makeSortableTable({
+			captionKey: 'tabRecipeList',
+			headers: {
+				'': '',
+				Name: 'name',
+				Health: 'health',
+				Hunger: 'hunger',
+				Sanity: 'sanity',
+				Perish: 'perish',
+				'Cook Time': 'cooktime',
+				'Priority:One of the highest priority recipes for a combination will be made':
+					'priority',
+				'Requires:Dim+struck items cannot be used': '',
+				Notes: '',
+				Mode: 'modeMask',
+			},
+			dataset: Array.from(recipes),
+			numericValue: tableNumericValue,
+			rowGenerator: item => addReferencePermalink(makeRecipeRow(item), item, 'crockpot'),
+			defaultSort: 'name',
+			linkCallback: setRecipeHighlight,
+			highlightCallback: testRecipeHighlight,
+			filterCallback: item => testmode(item) && matchesNameFragment(item, recipeSearch.value),
+			onRender: ({ total }) => {
+				recipeMatches.textContent = recipeSearch.value.trim()
+					? t('referenceMatchCount', { count: total })
+					: '';
+			},
+			columnConfig: {
+				toggleable: true,
+				columns: [
+					'Health',
+					'Hunger',
+					'Sanity',
+					'Perish',
+					'Cook Time',
+					'Priority',
+					'Notes',
+					'Mode',
+				],
+				autoHide: getAutoHideColumns(['Sanity', 'Cook Time', 'Notes']),
+			},
+		});
+
+	const openReferenceTab = () => {
+		if (activeTabId === 'foodlist' && !foodTable) {
+			foodTable = createFoodTable();
+			foodElement.appendChild(foodTable);
+		}
+		if (activeTabId === 'crockpot' && !recipeTable) {
+			recipeTable = createRecipeTable();
+			recipesElement.appendChild(recipeTable);
+		}
+	};
+	for (const [input, getTable] of [
+		[foodSearch, () => foodTable],
+		[recipeSearch, () => recipeTable],
 	] as const) {
-		input.addEventListener('input', () => table.update());
+		input.addEventListener('input', () => getTable()?.update());
 		input.addEventListener('keydown', event => {
 			if (event.key === 'Escape' && !event.isComposing && input.value) {
 				event.preventDefault();
 				input.value = '';
-				table.update();
+				getTable()?.update();
 			}
 		});
 	}
 
-	foodElement.appendChild(foodTable);
-	recipesElement.appendChild(recipeTable);
-
 	modeRefreshers.push(() => {
 		foodHighlighted = foodHighlight ? matchingNames(food, foodHighlight, true) : [];
 		recipeHighlighted = recipeHighlight ? matchingNames(recipes, recipeHighlight) : [];
-		foodTable.update();
-		recipeTable.update();
-		// Update auto-hide columns based on new mode
-		if (foodTable.updateAutoHide) {
-			foodTable.updateAutoHide(getAutoHideColumns(['Sanity']));
-		}
-		if (recipeTable.updateAutoHide) {
-			recipeTable.updateAutoHide(getAutoHideColumns(['Sanity', 'Cook Time', 'Notes']));
-		}
+		foodTable?.update();
+		recipeTable?.update();
+		foodTable?.updateAutoHide?.(getAutoHideColumns(['Sanity']));
+		recipeTable?.updateAutoHide?.(getAutoHideColumns(['Sanity', 'Cook Time', 'Notes']));
 	});
 
 	// statistics analyzer
@@ -3345,7 +3359,8 @@ import './locales/index.js';
 
 	headerTop.appendChild(charSection);
 
-	setMode();
+	updateModeControls();
+	openReferenceTab();
 	const captureState = () => {
 		const state: SavedState = {};
 		for (const write of stateWriters) {
@@ -3520,4 +3535,5 @@ import './locales/index.js';
 	}
 	initialized = true;
 	saveState();
+	requireElement('main').removeAttribute('aria-busy');
 })();

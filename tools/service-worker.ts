@@ -82,8 +82,11 @@ function download() {
 							// A stalled file must not leave installation or retry hanging indefinitely.
 							const timer = setTimeout(() => controller.abort(), 30000);
 							try {
+								const immutable =
+									asset.path.startsWith('_immutable/') ||
+									/^img\/sprites\/sheet-\d+-[a-f0-9]{16}\.webp$/.test(asset.path);
 								const response = await fetch(absolute(asset.path), {
-									cache: 'no-store',
+									cache: immutable ? 'default' : 'no-store',
 									redirect: 'error',
 									signal: controller.signal,
 								});

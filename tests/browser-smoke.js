@@ -4138,7 +4138,10 @@ test('CI smoke: loads the guide, assets, translations, and a rendered food table
 
 	const manifestResponse = await page.request.get(`${baseUrl}/img/sprites/sprites.json`);
 	assert.equal(manifestResponse.status(), 200);
-	assert.equal((await manifestResponse.json()).cellSize, 64);
+	const manifest = await manifestResponse.json();
+	assert.equal(manifest.cellSize, 64);
+	assert.match(manifest.sheets[0], /^img\/sprites\/sheet-0-[a-f0-9]{16}\.webp$/);
+	assert.equal(await page.locator('#food table, #recipes table').count(), 0);
 
 	const sortButton = page.locator('#simulator button.sortingredients');
 	await sortButton.focus();
@@ -4199,12 +4202,12 @@ test('CI smoke: loads the guide, assets, translations, and a rendered food table
 	await page.locator('#navbar [data-tab="foodlist"]').press('Enter');
 	await page.locator('#food table tr:nth-child(2)').waitFor();
 	assert.ok((await page.locator('#food table tr').count()) > 1);
-	assert.match(
+	assert.equal(
 		await page
 			.locator('#food .icon')
 			.first()
 			.evaluate(element => element.style.backgroundImage),
-		/sprites\/sheet-0\.png/,
+		`url("${manifest.sheets[0]}")`,
 	);
 
 	await page.locator('#language-picker').selectOption('es');

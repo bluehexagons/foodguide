@@ -4,7 +4,7 @@ import type { SpriteManifest } from '../html/models.js';
 /**
  * Sprite sheet generator for the Don't Starve food guide.
  *
- * Reads all images from html/img/, composites them into sprite sheet PNGs,
+ * Reads all images from html/img/, composites them into transparent WebP sheets,
  * and writes a JSON manifest mapping each image filename to its position
  * in the sprite sheet. Images are resized to a uniform 64x64 grid cell.
  *
@@ -12,12 +12,13 @@ import type { SpriteManifest } from '../html/models.js';
  *   node scripts/generate-sprites.js
  *
  * Output:
- *   html/img/sprites/sheet-0.png   (sprite sheet image)
+ *   html/img/sprites/sheet-0-<hash>.webp (sprite sheet image)
  *   html/img/sprites/sprites.json  (manifest)
  */
 
 import sharp from 'sharp';
-import { readdir, mkdir, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { readdir, mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
 
 const IMG_DIR = join(import.meta.dirname, '..', 'html', 'img');
@@ -73,6 +74,7 @@ async function main() {
 	const manifest: SpriteManifest['images'] = {};
 
 	const sheetRows: number[] = [];
+	const sheets: string[] = [];
 
 	// Process in sheet-sized chunks
 	const totalSheets = Math.ceil(imageFiles.length / MAX_PER_SHEET);
@@ -154,11 +156,17 @@ async function main() {
 			},
 		});
 
-		const outputPath = join(SPRITES_DIR, `sheet-${sheetIndex}.png`);
-		await sheet.composite(composites).png({ compressionLevel: 9 }).toFile(outputPath);
+		const image = await sheet
+			.composite(composites)
+			.webp({ quality: 90, alphaQuality: 100, smartSubsample: true, effort: 5 })
+			.toBuffer();
+		const fingerprint = createHash('sha256').update(image).digest('hex').slice(0, 16);
+		const filename = `sheet-${sheetIndex}-${fingerprint}.webp`;
+		await writeFile(join(SPRITES_DIR, filename), image);
+		sheets.push(filename);
 
 		sheetRows.push(rows);
-		console.log(`  Written: ${outputPath}`);
+		console.log(`  Written: ${filename} (${image.length} bytes)`);
 	}
 
 	// Write manifest
@@ -168,12 +176,20 @@ async function main() {
 		// Store each sheet's row count so background positioning remains correct
 		// when the icon set grows beyond one sheet.
 		rows: sheetRows,
-		sheets: Array.from({ length: totalSheets }, (_, i) => `img/sprites/sheet-${i}.png`),
+		sheets: sheets.map(filename => `img/sprites/${filename}`),
 		images: manifest,
 	};
 
 	const manifestPath = join(SPRITES_DIR, 'sprites.json');
 	await writeFile(manifestPath, JSON.stringify(manifestData), 'utf-8');
+	for (const filename of await readdir(SPRITES_DIR)) {
+		if (
+			/^sheet-\d+(?:-[a-f0-9]{16}\.webp|\.png)$/.test(filename) &&
+			!sheets.includes(filename)
+		) {
+			await unlink(join(SPRITES_DIR, filename));
+		}
+	}
 	console.log(`  Written: ${manifestPath}`);
 	console.log(`Done. ${Object.keys(manifest).length} images in ${totalSheets} sheet(s).`);
 }

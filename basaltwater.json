@@ -5,15 +5,15 @@
 			"name": "site",
 			"type": "static",
 			"domain": "{{domain}}",
-			"build": "npm ci --ignore-scripts --include=dev && npm run generate-sprites",
-			"output": "html"
+			"build": "npm ci --ignore-scripts --include=dev && npm run build:site",
+			"output": "dist"
 		},
 		{
 			"name": "portfolio-path",
 			"type": "static",
 			"domain": "bluehexagons.com",
 			"path": "/foodguide/",
-			"output": "html"
+			"output": "dist"
 		}
 	]
 }

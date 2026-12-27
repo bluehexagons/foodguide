@@ -1,15 +1,16 @@
 # Deployment
 
-Deploy the complete `html/` directory after compiling the modules and generating sprites.
-The compiler output and `html/img/sprites/` are ignored by Git and must be created for
-each checkout.
+Deploy the complete `dist/` directory produced by the production build.
+The unpackaged development and library output remains in `html/`.
 
 ```bash
 npm ci --ignore-scripts --include=dev
-npm run generate-sprites
+npm run build:site
 ```
 
-`generate-sprites` compiles the TypeScript modules before generating the artwork.
+`build:site` compiles the modules, generates WebP sprites, and bundles the browser
+JavaScript and CSS under `_immutable/` with content-fingerprinted names. It
+generates the offline worker against the finished output.
 Use Node.js 26.15.0 or a newer Node 26 release and include development
 dependencies. Sharp is required to generate the sprite assets.
 Serve `index.html` as the directory index so the guide opens
@@ -32,8 +33,8 @@ basaltw setup server_web SERVER_IP deploy --cloudflare \
 
 The checked-in `.nvmrc` selects Node 26 for the isolated build account. The
 manifest installs development dependencies with lifecycle scripts disabled;
-`generate-sprites` also compiles the TypeScript modules. No separate webhook
-receiver is required for setup or `basaltw patch` deployments. After initial
+`build:site` compiles the TypeScript modules before packaging the site. No
+separate webhook receiver is required for setup or `basaltw patch` deployments. After initial
 setup, run `sudo setup-cloudflare-tunnel` on the server and configure both
 hostnames in Cloudflare DNS. `/foodguide` redirects to `/foodguide/` so relative
 module and image URLs work.
@@ -42,8 +43,9 @@ module and image URLs work.
 
 `.github/workflows/deploy.yml` runs on pushes to `main` and manual dispatch. It
 runs formatting, lint, types, unit tests, dependency auditing, and a small Chromium
-smoke suite. Full browser/accessibility audits are developer-run. It then compiles
-modules, generates sprites in a fresh checkout, uploads `html/`, and deploys to the `github-pages` environment. Configure the repository's Pages
+smoke suite. Full browser/accessibility audits are developer-run. It then builds
+a fresh checkout, uploads `dist/`, and deploys to the `github-pages` environment.
+Configure the repository's Pages
 source as **GitHub Actions**. Deployment jobs receive only their required token
 permissions. New commits cancel obsolete shared checks; the Pages concurrency group
 serializes only publication, so an older check run cannot block new checks.
@@ -91,8 +93,8 @@ changes.
 Each invocation locks the deployment checkout, fetches `origin/main`, resets the
 checkout to that revision, installs the lockfile with lifecycle scripts disabled
 and development dependencies included even when `NODE_ENV=production`,
-compiles modules, generates sprites, and copies `html/` with `rsync --delete`. Local changes in the
-deployment checkout are discarded. A dependency installation or sprite build
+builds the production site, and copies `dist/` with `rsync --delete`. Local
+changes in the deployment checkout are discarded. A dependency installation or sprite build
 failure stops before copying files to the serving directory. The final rsync
 updates files in place and does not provide an atomic directory swap.
 
@@ -103,9 +105,11 @@ deployment.
 
 ## Offline build
 
-`npm run generate-sprites` also generates `html/sw.js` after compilation and
-sprite generation. Publish the complete `html/` directory together. The worker's
-identity hashes the actual runtime files and worker code; each download verifies
+`npm run build:site` generates the production `dist/sw.js`. The development
+command `npm run generate-sprites` generates `html/sw.js`. The worker installs
+after page startup and caches the sprite sheets. The original images remain
+available online as a fallback. The worker's identity hashes the runtime files
+and worker code. Each download verifies
 every file's SHA-256 before the build can activate. Declarations and source maps
 are excluded from the download. Both root and subdirectory hosting are supported.
 Do not generate the worker before changing any deployed asset. This also protects
@@ -115,8 +119,10 @@ replacing the previous offline copy.
 Serve over HTTPS (localhost is allowed for development), with JavaScript MIME
 types for `sw.js` and `application/manifest+json` for `manifest.webmanifest`. Avoid
 long cache lifetimes for `sw.js` and HTML. Registration bypasses the HTTP cache
-when checking the worker. No root-level service-worker scope header is needed.
-The worker only handles its own directory, and caches are isolated by scope.
+when checking the worker. On Basaltwater, hashed bundles under `_immutable/`
+and hashed sprite images receive a long cache lifetime. Cloudflare can use
+the origin cache policy for those assets. The worker handles its own directory,
+and caches are isolated by scope.
 
 For local development, unregister the worker and clear its Cache Storage in
 browser developer tools when you need to see unbuilt edits immediately. Build

@@ -1,14 +1,11 @@
 /** Keep the same controls in visual and keyboard order as the header changes size. */
 export function createHeaderActions(documentRef: Document, narrowScreen: MediaQueryList) {
 	const header = documentRef.querySelector('header')!;
-	const title = documentRef.getElementById('site-title')!;
-	const identity = documentRef.createElement('div');
-	identity.className = 'header-identity';
-	title.before(identity);
-	identity.append(title);
-	const actions = documentRef.createElement('div');
-	actions.className = 'personal-toolbar';
+	const identity = header.querySelector('.header-identity')!;
+	const actions = header.querySelector<HTMLElement>('.personal-toolbar')!;
 	const navigation = header.querySelector('.tab-navigation')!;
+	actions.replaceChildren();
+	actions.removeAttribute('aria-hidden');
 	const placeActions = () => {
 		const focused = documentRef.activeElement;
 		const restoreFocus = focused instanceof HTMLElement && actions.contains(focused);

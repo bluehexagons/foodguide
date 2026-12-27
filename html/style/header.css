@@ -11,7 +11,7 @@
 #content:has(> #main[aria-busy='true']) .header-top {
 	align-content: start;
 }
-#content:has(> #main[aria-busy='true']) :is(.header-language, #theme-toggle, .personal-toolbar) {
+#content:has(> #main[aria-busy='true']) :is(.header-language, #theme-toggle, .tab-navigation) {
 	visibility: hidden;
 }
 @media (max-width: 767px) {

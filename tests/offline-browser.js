@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import httpServer from 'http-server';
 import { createHash } from 'node:crypto';
@@ -11,11 +11,26 @@ import { chromium, firefox } from 'playwright';
 
 const browserType = process.env.PLAYWRIGHT_BROWSER === 'firefox' ? firefox : chromium;
 
-const root = new URL('../html/', import.meta.url);
+const root = new URL('../dist/', import.meta.url);
 const originalWorker = await readFile(new URL('sw.js', root), 'utf8');
 const newline = originalWorker.indexOf('\n');
 const originalConfig = JSON.parse(originalWorker.slice('const config = '.length, newline - 1));
+const stylesheet = originalConfig.assets.find(({ path }) =>
+	/^_immutable\/main-[A-Z0-9]+\.css$/.test(path),
+)?.path;
+assert.ok(stylesheet, 'The production worker verifies the fingerprinted stylesheet');
 const digest = data => createHash('sha256').update(data).digest('hex');
+const contentTypes = new Map([
+	['.js', 'text/javascript'],
+	['.css', 'text/css'],
+	['.htm', 'text/html'],
+	['.html', 'text/html'],
+	['.json', 'application/json'],
+	['.png', 'image/png'],
+	['.svg', 'image/svg+xml'],
+	['.webmanifest', 'application/manifest+json'],
+	['.webp', 'image/webp'],
+]);
 
 // Cookbook rendering is optimistic; wait for the queued storage write before closing a page.
 const waitForSavedDish = (page, name) =>
@@ -26,6 +41,60 @@ const waitForSavedDish = (page, name) =>
 			),
 		name,
 	);
+
+test('CI smoke: a localized deep link opens without showing the default panel', async t => {
+	const browser = await browserType.launch({ headless: true });
+	const server = httpServer.createServer({ root: fileURLToPath(root), cache: -1 });
+	await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+	t.after(async () => {
+		await browser.close();
+		await new Promise(resolve => server.server.close(resolve));
+	});
+	const page = await browser.newPage({
+		locale: 'es-ES',
+		viewport: { width: 768, height: 800 },
+		serviceWorkers: 'block',
+	});
+	await page.addInitScript(() => {
+		window.startupShifts = [];
+		if (PerformanceObserver.supportedEntryTypes.includes('layout-shift')) {
+			new PerformanceObserver(list => {
+				for (const entry of list.getEntries()) {
+					if (!entry.hadRecentInput) {
+						window.startupShifts.push(entry.value);
+					}
+				}
+			}).observe({ type: 'layout-shift', buffered: true });
+		}
+	});
+	let releaseBundle;
+	const blocked = new Promise(resolve => {
+		releaseBundle = resolve;
+	});
+	await page.route('**/_immutable/foodguide-*.js', async route => {
+		await blocked;
+		await route.continue();
+	});
+	const frame = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+	const url = `http://127.0.0.1:${server.server.address().port}/#discovery?game=together`;
+	try {
+		await page.goto(url, { waitUntil: 'commit' });
+		await page.waitForFunction(() => document.querySelector('link[rel="stylesheet"]')?.sheet);
+		await frame();
+		await frame();
+		assert.equal(await page.locator('#main').getAttribute('aria-busy'), 'true');
+		assert.equal(await page.locator('#simulator .instructions').isVisible(), false);
+	} finally {
+		releaseBundle();
+	}
+	await page.locator('#discovery').waitFor();
+	assert.equal(await page.locator('html').getAttribute('lang'), 'es');
+	assert.equal(await page.locator('#tab-discovery').getAttribute('aria-selected'), 'true');
+	await frame();
+	await frame();
+	const shifts = await page.evaluate(() => window.startupShifts);
+	assert.ok(shifts.reduce((sum, shift) => sum + shift, 0) < 0.1, `Layout shifts: ${shifts}`);
+});
 
 for (const scope of ['/', '/foodguide/']) {
 	test(`CI smoke: offline guide and safe updates at ${scope}`, { timeout: 60000 }, async t => {
@@ -50,19 +119,11 @@ for (const scope of ['/', '/foodguide/']) {
 						: relative === 'version.js'
 							? version
 							: await readFile(new URL(relative, root));
-				if (broken === true && relative === 'style/main.css') {
+				if (broken === true && relative === stylesheet) {
 					response.writeHead(503).end();
 					return;
 				}
-				const type = relative.endsWith('.js')
-					? 'text/javascript'
-					: relative.endsWith('.css')
-						? 'text/css'
-						: relative.endsWith('.html') || relative.endsWith('.htm')
-							? 'text/html'
-							: relative.endsWith('.png')
-								? 'image/png'
-								: 'application/json';
+				const type = contentTypes.get(extname(relative)) ?? 'application/octet-stream';
 				response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
 				response.end(
 					broken === 'mismatch' && relative === 'version.js'

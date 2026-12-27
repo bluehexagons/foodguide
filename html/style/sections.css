@@ -344,7 +344,8 @@ button.makablebutton {
 		border-color: CanvasText;
 	}
 }
-#main[aria-busy='true'] #simulator > :not(.instructions),
+/* The first visible panel uses the resolved route and language. */
+#main[aria-busy='true'],
 #main[aria-busy='true'] + #footer {
 	visibility: hidden;
 }

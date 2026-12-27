@@ -1,5 +1,10 @@
 /// <reference lib="webworker" />
-declare const config: { id: string; assets: { path: string; hash: string }[] };
+interface OfflineAsset {
+	path: string;
+	hash: string;
+}
+
+declare const config: { id: string; assets: OfflineAsset[] };
 const worker = self as unknown as ServiceWorkerGlobalScope;
 const prefix = `foodguide:${worker.registration.scope}:`;
 const cacheName = prefix + config.id;
@@ -64,6 +69,31 @@ function getFallback() {
 	}));
 }
 
+async function downloadAsset(asset: OfflineAsset, signal: AbortSignal): Promise<Response> {
+	const fingerprinted =
+		asset.path.startsWith('_immutable/') ||
+		/^img\/sprites\/sheet-\d+-[a-f0-9]{16}\.webp$/.test(asset.path);
+	// Reuse normal HTTP cache entries, but bypass a bad entry once and verify again.
+	const cacheModes: RequestCache[] = fingerprinted ? ['default', 'reload'] : ['no-store'];
+	for (const cache of cacheModes) {
+		const response = await fetch(absolute(asset.path), { cache, redirect: 'error', signal });
+		if (response.ok) {
+			const digest = await crypto.subtle.digest(
+				'SHA-256',
+				await response.clone().arrayBuffer(),
+			);
+			const hash = Array.from(new Uint8Array(digest), b =>
+				b.toString(16).padStart(2, '0'),
+			).join('');
+			if (hash === asset.hash) {
+				return response;
+			}
+		}
+		await response.body?.cancel();
+	}
+	throw new Error(`Could not download and verify ${asset.path}`);
+}
+
 function download() {
 	if (downloading) {
 		return downloading;
@@ -82,27 +112,7 @@ function download() {
 							// A stalled file must not leave installation or retry hanging indefinitely.
 							const timer = setTimeout(() => controller.abort(), 30000);
 							try {
-								const immutable =
-									asset.path.startsWith('_immutable/') ||
-									/^img\/sprites\/sheet-\d+-[a-f0-9]{16}\.webp$/.test(asset.path);
-								const response = await fetch(absolute(asset.path), {
-									cache: immutable ? 'default' : 'no-store',
-									redirect: 'error',
-									signal: controller.signal,
-								});
-								if (!response.ok) {
-									throw new Error(`Download failed: ${asset.path}`);
-								}
-								const digest = await crypto.subtle.digest(
-									'SHA-256',
-									await response.clone().arrayBuffer(),
-								);
-								const hash = Array.from(new Uint8Array(digest), b =>
-									b.toString(16).padStart(2, '0'),
-								).join('');
-								if (hash !== asset.hash) {
-									throw new Error(`Build changed: ${asset.path}`);
-								}
+								const response = await downloadAsset(asset, controller.signal);
 								await cache.put(absolute(asset.path), response);
 							} finally {
 								clearTimeout(timer);

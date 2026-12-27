@@ -16,7 +16,7 @@ dependencies; this may require administrator access. After upgrading Playwright,
 | `npm run generate-sprites`                  | Compile modules and regenerate sprite sheets and their manifest.           |
 | `npm run check`                             | Run fast checks and the full Chromium browser/accessibility suite.         |
 | `npm run check:ci`                          | Run formatting, lint, types, and unit tests without a browser.             |
-| `npm run test:browser:smoke`                | Build sprites and run six fast Chromium smoke scenarios.                   |
+| `npm run test:browser:smoke`                | Build the site and run focused Chromium smoke scenarios.                   |
 | `npm run test:browser:localization`         | Build sprites and run ten focused localization scenarios.                  |
 | `npm test`                                  | Run Node's tests, including deployment tests on Linux.                     |
 | `npm run test:browser`                      | Generate sprites and run the full Chromium regression/accessibility suite. |
@@ -51,10 +51,9 @@ node --test --test-name-pattern='entry points|section URLs' tests/browser-smoke.
 PLAYWRIGHT_BROWSER=firefox node --test --test-name-pattern='entry points|section URLs' tests/browser-smoke.js
 ```
 
-CI runs `check:ci` plus `test:browser:smoke`. The smoke command selects six
-`CI smoke:` scenarios: startup/assets/calculation, root and subpath entry links,
-section history and shared snapshots, link-sharing choices, and offline/update
-checks at root and subpath. Each scenario has
+CI runs `check:ci` plus `test:browser:smoke`. The smoke command checks startup,
+calculation, entry links, section history, and sharing. It also checks localized
+startup and offline updates against the bundled production output. Each scenario has
 a 60-second test timeout. It does not run accessibility audits or the full browser
 regression suite. Checks use Ubuntu 24.04 to keep the runner OS stable. The
 workflow downloads only Chromium's headless shell and uses the hosted runner's
@@ -562,14 +561,14 @@ deployment workflow. Keep **Require approval for all external contributors**
 enabled in the repository's Actions settings. This covers fork pull requests that
 propose a workflow triggered by `pull_request`.
 
-Formatting, lint, types, unit tests, dependency auditing, and six Chromium smoke
+Formatting, lint, types, unit tests, dependency auditing, and Chromium smoke
 scenarios gate publication. Developers run the full browser and accessibility
 suites. New runs cancel superseded checks. Publication is serialized and lets an
 active deployment finish.
 
 ## Offline regression checks
 
-`npm run test:offline` builds the full website and runs Chromium scenarios for
+`npm run test:offline` builds the production website and runs Chromium scenarios for
 root and `/foodguide/` hosting. They cover closing and reopening offline, shared
 links, saved cookbook data, localized ingredient search, every cached runtime
 asset, failed first downloads and retries, cache loss and restoration, rejected
@@ -578,8 +577,8 @@ closes the browser process and reopens its disk profile offline, checking saved
 dishes, calculations, translations and sprites. Worker unit tests also cover
 storage errors, aborts during cache writes and concurrent restore requests. Run the
 same cases in Playwright Firefox with `PLAYWRIGHT_BROWSER=firefox npm run test:offline`.
-The two CI smoke scenarios run in `test:browser:smoke`; `npm run check` also runs
-the cold-restart case.
+The root and subpath update scenarios run in `test:browser:smoke`.
+`npm run check` also runs the cold-restart case.
 The worker is strict TypeScript compiled separately with Web Worker APIs.
 `scripts/generate-offline.mjs` assembles its build-specific verified asset list.
 PWA icons reuse the existing guide artwork, enlarged with nearest-neighbor scaling.

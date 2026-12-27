@@ -12,10 +12,21 @@ const scope = 'https://guide.example/foodguide/';
 const cacheName = `foodguide:${scope}:test`;
 const completeURL = scope + '__offline_complete__';
 
-function createWorker({ assetCount = 1, stores = new Map([['unrelated-cache', new Map()]]) } = {}) {
+function createWorker({
+	assetCount = 1,
+	paths = Array.from({ length: assetCount }, (_, index) =>
+		index === 0 ? 'index.html' : `asset-${index}.js`,
+	),
+	stores = new Map([['unrelated-cache', new Map()]]),
+} = {}) {
 	const listeners = new Map();
 	const timers = new Map();
-	const state = { stalled: false, storageFails: false, beforePut: async () => {} };
+	const state = {
+		stalled: false,
+		storageFails: false,
+		beforePut: async () => {},
+		responseFor: () => new Response('guide'),
+	};
 	const network = [];
 	const caches = {
 		has: async name => stores.has(name),
@@ -40,8 +51,8 @@ function createWorker({ assetCount = 1, stores = new Map([['unrelated-cache', ne
 			};
 		},
 	};
-	const assets = Array.from({ length: assetCount }, (_, index) => ({
-		path: index === 0 ? 'index.html' : `asset-${index}.js`,
+	const assets = paths.map(path => ({
+		path,
 		hash: createHash('sha256').update('guide').digest('hex'),
 	}));
 	runInNewContext(source, {
@@ -63,15 +74,16 @@ function createWorker({ assetCount = 1, stores = new Map([['unrelated-cache', ne
 			return id;
 		},
 		clearTimeout: id => timers.delete(id),
-		fetch: (request, { signal } = {}) => {
-			network.push(typeof request === 'string' ? request : request.url);
+		fetch: (request, { signal, cache } = {}) => {
+			const url = typeof request === 'string' ? request : request.url;
+			network.push(url);
 			return state.stalled
 				? new Promise((_resolve, reject) =>
 						signal.addEventListener('abort', () => reject(new Error('aborted')), {
 							once: true,
 						}),
 					)
-				: Promise.resolve(new Response('guide'));
+				: Promise.resolve(state.responseFor(url, cache));
 		},
 	});
 	const lifetimeEvent = name => {
@@ -124,6 +136,31 @@ function createWorker({ assetCount = 1, stores = new Map([['unrelated-cache', ne
 		request,
 	};
 }
+
+test('an invalid HTTP-cache entry for a fingerprinted asset is refreshed and verified', async () => {
+	const path = '_immutable/main-TH3BUNDL.js';
+	const fixture = createWorker({ paths: ['index.html', path] });
+	const cacheModes = [];
+	fixture.state.responseFor = (url, cache) => {
+		if (url === scope + path) {
+			cacheModes.push(cache);
+			return new Response(cache === 'reload' ? 'guide' : 'wrong cached bundle');
+		}
+		return new Response('guide');
+	};
+	await fixture.install();
+	assert.deepEqual(cacheModes, ['default', 'reload']);
+	assert.equal(await (await fixture.request(scope + path, 'cors')).text(), 'guide');
+});
+
+test('a fingerprinted asset still fails verification when fetching past the HTTP cache', async () => {
+	const path = 'img/sprites/sheet-0-0123456789abcdef.webp';
+	const fixture = createWorker({ paths: [path] });
+	fixture.state.responseFor = () => new Response('wrong bundle');
+	await assert.rejects(fixture.install(), /verify/);
+	assert.deepEqual(fixture.network, [scope + path, scope + path]);
+	assert.equal(await fixture.message('STATUS'), 'MISSING');
+});
 
 test('a stalled offline download aborts, removes its cache, and can be retried', async () => {
 	const fixture = createWorker();

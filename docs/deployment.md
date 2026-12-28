@@ -34,8 +34,9 @@ basaltw setup server_web SERVER_IP deploy --cloudflare \
 The checked-in `.nvmrc` selects Node 26 for the isolated build account. The
 manifest installs development dependencies with lifecycle scripts disabled;
 `build:site` compiles the TypeScript modules before packaging the site. No
-separate webhook receiver is required for setup or `basaltw patch` deployments. After initial
-setup, run `sudo setup-cloudflare-tunnel` on the server and configure both
+separate webhook receiver is required for setup or `basaltw patch` deployments. Add
+`--build-on SAVED-BUILDER` to build on an enrolled builder instead of the server.
+The first interactive setup creates the Cloudflare tunnel. Configure both
 hostnames in Cloudflare DNS. `/foodguide` redirects to `/foodguide/` so relative
 module and image URLs work.
 

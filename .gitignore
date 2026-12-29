@@ -14,3 +14,7 @@ html/img/sprites/
 /html/**/*.js.map
 
 /scripts/generate-sprites.js
+
+# Share the reviewed cleanup policy. Other Basaltwater state stays private.
+/.basaltwater/*
+!/.basaltwater/cleanup.json

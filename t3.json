@@ -1,0 +1,35 @@
+{
+	"$schema": "https://t3.codes/schema/t3.json",
+	"iconPath": "html/icon.png",
+	"scripts": [
+		{
+			"name": "Install dependencies",
+			"icon": "configure",
+			"command": "npm ci --ignore-scripts",
+			"runOnWorktreeCreate": true,
+			"async": false
+		},
+		{
+			"name": "Start guide",
+			"icon": "play",
+			"command": "npm run dev",
+			"previewUrl": "http://127.0.0.1:8080/",
+			"stopOnSettle": true
+		},
+		{
+			"name": "Check project",
+			"icon": "lint",
+			"command": "npm run check:ci"
+		},
+		{
+			"name": "Browser smoke tests",
+			"icon": "test",
+			"command": "npm run test:browser:smoke"
+		},
+		{
+			"name": "Build site",
+			"icon": "build",
+			"command": "npm run build:site"
+		}
+	]
+}

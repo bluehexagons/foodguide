@@ -40,6 +40,16 @@ The first interactive setup creates the Cloudflare tunnel. Configure both
 hostnames in Cloudflare DNS. `/foodguide` redirects to `/foodguide/` so relative
 module and image URLs work.
 
+[Check the build](basaltwater.md#check-a-production-build) before deploying. Afterwards,
+check the caching, compression and files that visitors receive on both routes:
+
+```bash
+basaltw manifest check-site https://foodguide.bluehexagons.com/ https://bluehexagons.com/foodguide/
+```
+
+The report includes the SHA-256 of each page. It matches `sha256sum dist/index.html` from
+a build of the same revision.
+
 ## GitHub Pages
 
 `.github/workflows/deploy.yml` runs on pushes to `main` and manual dispatch. It

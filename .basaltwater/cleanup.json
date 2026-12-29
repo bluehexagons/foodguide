@@ -1,0 +1,18 @@
+{
+	"version": 1,
+	"instructions": "Stop builds, browser tests and the development server before cleaning. Original artwork in html/img is source. Compiled files elsewhere in html/ are replaced by the next build.",
+	"rules": [
+		{
+			"name": "site-build",
+			"paths": ["dist", "build", "html/img/sprites"],
+			"strategy": "generated",
+			"instructions": "npm run build:site recreates the production site, the compiled worker and the sprite sheets. Keep dist while comparing or previewing a build."
+		},
+		{
+			"name": "browser-captures",
+			"paths": [".playwright-mcp"],
+			"strategy": "agent",
+			"instructions": "Logs and screenshots from interactive browser sessions. Keep captures that explain an open issue."
+		}
+	]
+}

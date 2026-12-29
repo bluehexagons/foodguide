@@ -149,6 +149,7 @@ Go is unavailable; the application itself does not require Go.
 | `tools/generate-sprites.ts`                                           | Sprite sheet generator using Sharp.                            |
 | `tests/`                                                              | Unit, regression, deployment, and browser smoke tests.         |
 | `.github/workflows/`                                                  | Shared checks, CI, and deployment.                             |
+| `basaltwater.json`, `basaltwater-agent.json`, `t3.json`               | Optional [Basaltwater and T3 Code setup](basaltwater.md).      |
 
 TypeScript sources live in `src/`; `npm run build` writes ignored JavaScript and
 declarations to `html/`, retaining the existing module URLs. Edit the source files,

@@ -15,5 +15,22 @@
 			"path": "/foodguide/",
 			"output": "dist"
 		}
-	]
+	],
+	"ci": {
+		"install": [
+			{
+				"argv": ["npm", "ci", "--ignore-scripts", "--include=dev"]
+			}
+		],
+		"build": [
+			{
+				"argv": ["npm", "run", "build:site"]
+			}
+		],
+		"test": [
+			{
+				"argv": ["npm", "run", "check:ci"]
+			}
+		]
+	}
 }

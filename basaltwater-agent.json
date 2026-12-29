@@ -1,0 +1,28 @@
+{
+	"version": 1,
+	"required_tools": ["node", "npm", "git", "bash", "flock", "rsync"],
+	"recipes": {
+		"check": {
+			"description": "Format, lint, types and unit tests. Takes under a minute after npm ci. The deployment tests need flock and rsync. The webhook template test is skipped without go.",
+			"argv": ["npm", "run", "check:ci"],
+			"requires": ["node", "npm", "git", "bash", "flock", "rsync"]
+		},
+		"localization-firefox": {
+			"description": "Localization scenarios in Playwright's Firefox. Install it with npx playwright install firefox. Run one browser suite at a time.",
+			"argv": [
+				"env",
+				"PLAYWRIGHT_BROWSER=firefox",
+				"npm",
+				"run",
+				"test:browser:localization"
+			],
+			"requires": ["env", "node", "npm"]
+		},
+		"offline-firefox": {
+			"description": "Offline and update scenarios for the production build in Playwright's Firefox. Run one browser suite at a time.",
+			"argv": ["env", "PLAYWRIGHT_BROWSER=firefox", "npm", "run", "test:offline"],
+			"requires": ["env", "node", "npm"]
+		}
+	},
+	"artifact_directories": ["dist", "build", "html/img/sprites"]
+}

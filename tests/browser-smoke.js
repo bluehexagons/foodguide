@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import httpServer from 'http-server';
@@ -398,6 +398,22 @@ const colorContrast = (first, second) => {
 	return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 };
 
+// Tests run one after another, so they share a browser. Each opens its own contexts,
+// which keeps storage, caches and workers apart, and closes them when it ends.
+let sharedBrowser;
+const launchBrowser = async () => {
+	if (!sharedBrowser?.isConnected()) {
+		sharedBrowser = await browserType.launch({
+			headless: !browserOptions.headed,
+			...(browserType === chromium && process.env.PLAYWRIGHT_EXECUTABLE_PATH
+				? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
+				: {}),
+		});
+	}
+	return sharedBrowser;
+};
+after(() => sharedBrowser?.close());
+
 const createBrowserFixture = async (t, directory = 'html') => {
 	const server = httpServer.createServer({ root: join(ROOT_DIR, directory), cache: -1 });
 	await new Promise((resolve, reject) => {
@@ -411,15 +427,38 @@ const createBrowserFixture = async (t, directory = 'html') => {
 			),
 	);
 	const baseUrl = `http://127.0.0.1:${server.server.address().port}`;
-	const browser = await browserType.launch({
-		headless: !browserOptions.headed,
-		...(browserType === chromium && process.env.PLAYWRIGHT_EXECUTABLE_PATH
-			? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
-			: {}),
-	});
-	t.after(() => browser.close());
+	const browser = await launchBrowser();
+	t.after(() => Promise.all(browser.contexts().map(context => context.close())));
 	return { baseUrl, browser };
 };
+
+/**
+ * Runs axe on the visible page. Hidden panels hold most of the elements and axe walks them
+ * all, so their contents are set aside first. Pass `wholePage` to keep them in place, which
+ * catches clashes between panels such as repeated ids.
+ */
+const findAccessibilityViolations = (page, { wholePage = false } = {}) =>
+	page.evaluate(async keepHidden => {
+		const hidden = keepHidden
+			? []
+			: [...document.querySelectorAll('[role=tabpanel]')].filter(
+					panel => !panel.checkVisibility(),
+				);
+		const contents = hidden.map(panel => {
+			const fragment = document.createDocumentFragment();
+			fragment.append(...panel.childNodes);
+			return fragment;
+		});
+		try {
+			const { violations } = await window.axe.run({ resultTypes: ['violations'] });
+			return violations.map(({ id, nodes }) => ({
+				id,
+				nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
+			}));
+		} finally {
+			hidden.forEach((panel, index) => panel.append(contents[index]));
+		}
+	}, wholePage);
 
 const createSavedPage = (browser, baseUrl, state, options = {}) =>
 	browser.newPage({
@@ -2023,14 +2062,8 @@ const auditAccessibility = async (t, { display, options, theme, locale }) => {
 		await page.waitForFunction(() =>
 			document.getAnimations().every(animation => animation.playState !== 'running'),
 		);
-		const violations = await page.evaluate(async () => {
-			const { violations } = await window.axe.run();
-			return violations.map(({ id, nodes }) => ({
-				id,
-				nodes: nodes
-					.slice(0, 3)
-					.map(({ target, failureSummary }) => ({ target, failureSummary })),
-			}));
+		const violations = await findAccessibilityViolations(page, {
+			wholePage: context.tab === 'gameinfo',
 		});
 		scans++;
 		if (violations.length) {
@@ -3161,12 +3194,22 @@ test('touch layouts keep controls reachable across widths, languages, and picker
 	await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 	assert.equal(await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches), true);
 	const checkTargets = async context => {
+		// Playwright's :visible is slow in Firefox, and this runs for every layout.
+		await page.evaluate(() => {
+			window.isShown = element => {
+				const { width, height } = element.getBoundingClientRect();
+				return (
+					width > 0 && height > 0 && element.checkVisibility({ visibilityProperty: true })
+				);
+			};
+		});
 		const issues = await page
-			.locator(
-				'button:visible, select:visible, [role="option"]:visible, .game-link, .wiki-links-list a:visible',
-			)
+			.locator('button, select, [role="option"], .game-link, .wiki-links-list a')
 			.evaluateAll(elements =>
 				elements.flatMap(element => {
+					if (!element.matches('.game-link') && !window.isShown(element)) {
+						return [];
+					}
 					const { x, width, height } = element.getBoundingClientRect();
 					const size = width < 43.99 || height < 43.99;
 					const clipped =
@@ -3188,13 +3231,14 @@ test('touch layouts keep controls reachable across widths, languages, and picker
 			);
 		assert.deepEqual(issues, [], `${context}: ${JSON.stringify(issues)}`);
 		const clippedNames = await page
-			.locator('.ingredientdropdown:not(.hidetext) .text:visible')
+			.locator('.ingredientdropdown:not(.hidetext) .text')
 			.evaluateAll(elements =>
 				elements
 					.filter(
 						element =>
-							element.scrollWidth > element.clientWidth + 1 ||
-							element.scrollHeight > element.clientHeight + 1,
+							window.isShown(element) &&
+							(element.scrollWidth > element.clientWidth + 1 ||
+								element.scrollHeight > element.clientHeight + 1),
 					)
 					.map(element => element.textContent),
 			);
@@ -3204,9 +3248,9 @@ test('touch layouts keep controls reachable across widths, languages, and picker
 			`${context}: Touch users need complete ingredient names`,
 		);
 		const actionIssues = await page
-			.locator('.ingredient-option-actions:visible > span:visible')
+			.locator('.ingredient-option-actions > span')
 			.evaluateAll(elements =>
-				elements.flatMap(e => {
+				elements.filter(window.isShown).flatMap(e => {
 					const r = e.getBoundingClientRect();
 					const option = e.closest('[role=option]').getBoundingClientRect();
 					return r.width >= 19.99 &&
@@ -3896,13 +3940,7 @@ test('analysis reports zero-baseline gains accurately and its new controls remai
 				count,
 			);
 			assert.ok(await reset.evaluate(e => e.getBoundingClientRect().height >= 44));
-			const violations = await page.evaluate(async () => {
-				const { violations } = await window.axe.run();
-				return violations.map(({ id, nodes }) => ({
-					id,
-					targets: nodes.map(node => node.target),
-				}));
-			});
+			const violations = await findAccessibilityViolations(page);
 			assert.deepEqual(violations, [], `${theme}, ${locale} analyzer accessibility`);
 		}
 	}
@@ -5500,12 +5538,7 @@ test('large recipe groups allow direct browsing without rendering the whole data
 		await page.emulateMedia({ colorScheme: theme });
 		for (const locale of ['en', 'es', 'zh']) {
 			await page.locator('#language-picker').selectOption(locale);
-			const violations = await page.evaluate(async () =>
-				(await window.axe.run()).violations.map(({ id, nodes }) => ({
-					id,
-					targets: nodes.map(node => node.target),
-				})),
-			);
+			const violations = await findAccessibilityViolations(page);
 			assert.deepEqual(
 				violations,
 				[],
@@ -6492,15 +6525,7 @@ test('personal inventory, cookbook and sharing dialogs remain accessible on touc
 				await page.waitForFunction(() =>
 					document.getAnimations().every(a => a.playState !== 'running'),
 				);
-				const violations = await page.evaluate(async () =>
-					(await window.axe.run()).violations.map(({ id, nodes }) => ({
-						id,
-						nodes: nodes.map(({ target, failureSummary }) => ({
-							target,
-							failureSummary,
-						})),
-					})),
-				);
+				const violations = await findAccessibilityViolations(page);
 				assert.deepEqual(violations, [], `${theme}/${locale}/${context}`);
 				assert.equal(
 					await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -6787,12 +6812,7 @@ test('About and Game Info are navigable, localized, and accessible on narrow scr
 				await page.waitForFunction(() =>
 					document.getAnimations().every(animation => animation.playState !== 'running'),
 				);
-				const violations = await page.evaluate(async () =>
-					(await window.axe.run()).violations.map(({ id, nodes }) => ({
-						id,
-						targets: nodes.map(node => node.target),
-					})),
-				);
+				const violations = await findAccessibilityViolations(page);
 				assert.deepEqual(violations, [], `${theme}/${locale}/${tab}`);
 				assert.equal(
 					await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
@@ -6894,9 +6914,7 @@ test('compact portrait headers keep named icon controls, full language choices, 
 		await page.waitForFunction(() =>
 			document.getAnimations().every(animation => animation.playState !== 'running'),
 		);
-		const violations = await page.evaluate(async () =>
-			(await window.axe.run()).violations.map(({ id }) => id),
-		);
+		const violations = await findAccessibilityViolations(page);
 		assert.deepEqual(violations, [], locale);
 	}
 	await page.locator('.version-btn[data-version="dontstarve"]').tap();

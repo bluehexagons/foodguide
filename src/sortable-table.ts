@@ -231,6 +231,7 @@ export const createSortableTableFactory = ({
 		const caption = table.createCaption();
 		caption.className = 'sr-only';
 		let disposed = false;
+		let scrollAccessQueued = false;
 		const updateScrollAccess = () => {
 			if (disposed || container.closest('[hidden]')) {
 				return;
@@ -246,6 +247,24 @@ export const createSortableTableFactory = ({
 					wrapper.removeAttribute(attribute);
 				}
 			}
+		};
+		// Coalesce layout-reading overflow checks across synchronous multi-table/locale updates.
+		const scheduleScrollAccess = () => {
+			if (disposed || container.closest('[hidden]')) {
+				return;
+			}
+			if (wrapper.getAttribute('role') === 'region') {
+				wrapper.setAttribute('aria-label', translate(captionKey));
+				wrapper.setAttribute('aria-description', translate('tableScrollHelp'));
+			}
+			if (scrollAccessQueued) {
+				return;
+			}
+			scrollAccessQueued = true;
+			queueMicrotask(() => {
+				scrollAccessQueued = false;
+				updateScrollAccess();
+			});
 		};
 		wrapper.addEventListener('keydown', event => {
 			if (
@@ -367,7 +386,7 @@ export const createSortableTableFactory = ({
 					table.querySelector<HTMLButtonElement>('th:not(.col-hidden) button.table-sort');
 				target?.focus();
 			}
-			updateScrollAccess();
+			scheduleScrollAccess();
 		};
 
 		const selectSort = (sortKey: TableSortKey<T>) => {

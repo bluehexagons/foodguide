@@ -81,13 +81,6 @@ interface CompiledRecipe {
 	canCover: Uint8Array;
 }
 
-interface TripleCandidate {
-	recipe: Recipe;
-	priority: number;
-	itemMasks: Uint16Array;
-	missing: number;
-}
-
 /** Extract positive OR-atom alternatives from a requirement subtree when purely disjunctive. */
 function extractOrAtoms(requirement: Requirement): Requirement[] | null {
 	if (requirement.cancel || requirement.operator === 'not' || requirement.operator === 'and') {
@@ -345,7 +338,13 @@ export const createRecipeAnalyzer = ({
 		let prev1 = -1;
 		let prev2 = -1;
 		let prev3 = -1;
-		const tripleCandidates: TripleCandidate[] = [];
+		// Parallel preallocated candidate arrays avoid per-triple object allocations.
+		const maxRecipes = compiledRecipes.length;
+		const candRecipes: Recipe[] = [];
+		const candPriorities = new Int32Array(maxRecipes);
+		const candItemMasks: Uint16Array[] = [];
+		const candMissing = new Uint16Array(maxRecipes);
+		let candLen = 0;
 		const matches: Recipe[] = [];
 
 		const setupTriple = () => {
@@ -398,19 +397,18 @@ export const createRecipeAnalyzer = ({
 				tags[k] = v;
 			}
 
-			tripleCandidates.length = 0;
+			candLen = 0;
 			for (let r = 0; r < compiledRecipes.length; r++) {
 				const compiled = compiledRecipes[r];
 				const missing =
 					compiled.fullMask &
 					~(compiled.itemMasks[i1] | compiled.itemMasks[i2] | compiled.itemMasks[i3]);
 				if (missing === 0 || compiled.canCover[missing]) {
-					tripleCandidates.push({
-						recipe: compiled.recipe,
-						priority: compiled.priority,
-						itemMasks: compiled.itemMasks,
-						missing,
-					});
+					candRecipes[candLen] = compiled.recipe;
+					candPriorities[candLen] = compiled.priority;
+					candItemMasks[candLen] = compiled.itemMasks;
+					candMissing[candLen] = missing;
+					candLen++;
 				}
 			}
 
@@ -445,21 +443,21 @@ export const createRecipeAnalyzer = ({
 
 				let matchCount = 0;
 				let winPriority = 0;
-				const candLen = tripleCandidates.length;
 				for (let c = 0; c < candLen; c++) {
-					const cand = tripleCandidates[c];
-					if (matchCount > 0 && cand.priority < winPriority) {
+					const priority = candPriorities[c];
+					if (matchCount > 0 && priority < winPriority) {
 						break;
 					}
-					const missing = cand.missing;
-					if (missing !== 0 && (cand.itemMasks[i0] & missing) !== missing) {
+					const missing = candMissing[c];
+					if (missing !== 0 && (candItemMasks[c][i0] & missing) !== missing) {
 						continue;
 					}
-					if (cand.recipe.test(null, names, tags)) {
+					const recipe = candRecipes[c];
+					if (recipe.test(null, names, tags)) {
 						if (matchCount === 0) {
-							winPriority = cand.priority;
+							winPriority = priority;
 						}
-						matches[matchCount++] = cand.recipe;
+						matches[matchCount++] = recipe;
 					}
 				}
 

@@ -28,6 +28,7 @@ const { metafile } = await build({
 	format: 'esm',
 	splitting: true,
 	target: 'es2022',
+	charset: 'utf8',
 	minify: true,
 	external: ['../img/*'],
 	outdir: 'dist/_immutable',

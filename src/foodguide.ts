@@ -365,13 +365,66 @@ import './locales/index.js';
 		});
 	}
 
-	applyTranslations();
+	const populateGameInfoNumbers = () => {
+		const set = (id: string, text: string) => {
+			const el = document.getElementById(id);
+			if (!el) {
+				return;
+			}
+			el.textContent = text;
+		};
+		const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
+		set('stalehealth', pct(stale_food_health));
+		set('stalehunger', pct(stale_food_hunger));
+		set('spoiledhunger', pct(spoiled_food_hunger));
+		set('spoiledsanity', String(sanity_small));
+		set('perishground', pct(perish_ground_mult));
+		set('perishwinter', pct(perish_winter_mult));
+		set('perishsummer', pct(perish_summer_mult));
+		set('perishfridge', pct(perish_fridge_mult));
+	};
+	const panelTranslators = new Map<HTMLElement, () => void>();
+	const translateVisible = () => {
+		const skipLink = document.querySelector<HTMLElement>('.skip-link');
+		if (skipLink) {
+			applyTranslations(skipLink);
+		}
+		const noscript = document.querySelector<HTMLElement>('noscript');
+		if (noscript) {
+			applyTranslations(noscript);
+		}
+		applyTranslations(requireElement('site-header'));
+		applyTranslations(requireElement('footer'));
+		const main = requireElement('main');
+		for (const panel of Array.from(main.children)) {
+			if (!(panel instanceof HTMLElement)) {
+				continue;
+			}
+			let run = panelTranslators.get(panel);
+			if (!run) {
+				run = () => {
+					applyTranslations(panel);
+					if (panel.id === 'gameinfo') {
+						populateGameInfoNumbers();
+					}
+				};
+				panelTranslators.set(panel, run);
+			}
+			if (panel.id !== activeTabId) {
+				deferPanelRefresh(panel, run);
+			} else {
+				run();
+			}
+		}
+	};
+
+	translateVisible();
 	themeController.updateLabel();
 
 	// Re-apply translations whenever the locale changes so static strings
 	// (and any newly-injected DOM that uses data-i18n) update in place.
 	document.addEventListener('foodguide:localechange', () => {
-		applyTranslations();
+		translateVisible();
 		themeController.updateLabel();
 		if (langPicker) {
 			langPicker.value = getLocale();
@@ -573,30 +626,6 @@ import './locales/index.js';
 	const foodElement = requireElement('food');
 	const recipesElement = requireElement('recipes');
 	const navbar = requireElement('navbar');
-
-	const populateGameInfoNumbers = () => {
-		const set = (id: string, text: string) => {
-			const el = document.getElementById(id);
-			if (!el) {
-				return;
-			}
-			el.textContent = '';
-			el.appendChild(document.createTextNode(text));
-		};
-		const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
-		set('stalehealth', pct(stale_food_health));
-		set('stalehunger', pct(stale_food_hunger));
-		set('spoiledhunger', pct(spoiled_food_hunger));
-		set('spoiledsanity', String(sanity_small));
-		set('perishground', pct(perish_ground_mult));
-		set('perishwinter', pct(perish_winter_mult));
-		set('perishsummer', pct(perish_summer_mult));
-		set('perishfridge', pct(perish_fridge_mult));
-	};
-	populateGameInfoNumbers();
-	// Re-populate after a locale change, since applyTranslations() rewrites
-	// the parent paragraph's innerHTML and recreates the placeholder spans.
-	document.addEventListener('foodguide:localechange', populateGameInfoNumbers);
 
 	const recipeAnalyzer = createRecipeAnalyzer({
 		getModeMask: () => modeMask,
@@ -1531,7 +1560,10 @@ import './locales/index.js';
 						const { health, hunger, sanity } = stats;
 						const { health: ihealth, hunger: ihunger, sanity: isanity } = data.tags;
 						const row: AnalysisRow = {
-							...data,
+							recipe,
+							ingredients: data.ingredients,
+							tags: data.tags,
+							multiple: data.multiple,
 							name: recipe.name,
 							health,
 							hunger,

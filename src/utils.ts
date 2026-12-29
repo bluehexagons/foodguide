@@ -26,6 +26,7 @@ import { perish_preserved, modes } from './constants.js';
  */
 export const makeImage = (() => {
 	let manifest: SpriteManifest | null = null;
+	let spriteStyles: Map<string, { image: string; size: string; position: string }> | null = null;
 
 	let manifestLoaded = false;
 
@@ -39,22 +40,34 @@ export const makeImage = (() => {
 	 * @param {string} url
 	 */
 	const applySprite = (el: HTMLSpanElement, url: string) => {
-		const entry = manifest && manifest.images[url];
-		if (entry && manifest) {
-			const cols = manifest.columns;
-			const rows = manifest.rows[entry.sheet];
-			el.style.backgroundImage = `url('${manifest.sheets[entry.sheet]}')`;
-			// Scale sprite so each cell fills the element exactly
-			el.style.backgroundSize = `${cols * 100}% ${rows * 100}%`;
-			// Position using percentage formula: col/(cols-1)*100%, row/(rows-1)*100%
-			const xPct = cols > 1 ? (entry.col / (cols - 1)) * 100 : 0;
-			const yPct = rows > 1 ? (entry.row / (rows - 1)) * 100 : 0;
-			el.style.backgroundPosition = `${xPct}% ${yPct}%`;
+		const cached = spriteStyles?.get(url);
+		if (cached) {
+			el.style.backgroundImage = cached.image;
+			el.style.backgroundSize = cached.size;
+			el.style.backgroundPosition = cached.position;
 		} else {
 			// Image not in sprite sheet; fall back to individual file
 			el.style.backgroundImage = `url('${url}')`;
 			el.style.backgroundSize = 'contain';
 		}
+	};
+
+	const buildSpriteStyles = (parsed: SpriteManifest) => {
+		const cols = parsed.columns;
+		const sheetImages = parsed.sheets.map(sheet => `url('${sheet}')`);
+		const sheetSizes = parsed.rows.map(rows => `${cols * 100}% ${rows * 100}%`);
+		const styles = new Map<string, { image: string; size: string; position: string }>();
+		for (const [url, entry] of Object.entries(parsed.images)) {
+			const rows = parsed.rows[entry.sheet];
+			const xPct = cols > 1 ? (entry.col / (cols - 1)) * 100 : 0;
+			const yPct = rows > 1 ? (entry.row / (rows - 1)) * 100 : 0;
+			styles.set(url, {
+				image: sheetImages[entry.sheet],
+				size: sheetSizes[entry.sheet],
+				position: `${xPct}% ${yPct}%`,
+			});
+		}
+		return styles;
 	};
 
 	// Load sprite manifest (browser-only; skipped when imported in Node).
@@ -68,6 +81,7 @@ export const makeImage = (() => {
 			})
 			.then(data => {
 				manifest = parseSpriteManifest(data);
+				spriteStyles = buildSpriteStyles(manifest);
 				manifestLoaded = true;
 				// Apply sprites to any elements created before manifest loaded
 				for (const item of pending) {

@@ -69,31 +69,3 @@ jobs:
               uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
               with:
                   artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
-
-    notify-server:
-        name: Trigger server deployment
-        needs: check
-        runs-on: ubuntu-latest
-        permissions: {}
-        # Only run if the webhook secret is configured
-        if: vars.DEPLOY_WEBHOOK_URL != ''
-
-        steps:
-            - name: Send deploy webhook
-              env:
-                  WEBHOOK_URL: ${{ vars.DEPLOY_WEBHOOK_URL }}
-                  WEBHOOK_SECRET: ${{ secrets.DEPLOY_WEBHOOK_SECRET }}
-              run: |
-                  if [[ "$WEBHOOK_URL" != https://* ]]; then
-                    echo "DEPLOY_WEBHOOK_URL must use HTTPS" >&2
-                    exit 1
-                  fi
-                  if [[ -z "$WEBHOOK_SECRET" ]]; then
-                    echo "DEPLOY_WEBHOOK_SECRET is not configured" >&2
-                    exit 1
-                  fi
-                  curl -fsS -X POST "$WEBHOOK_URL" \
-                    -H "Content-Type: application/json" \
-                    -H "X-Webhook-Secret: $WEBHOOK_SECRET" \
-                    -d "{\"ref\": \"$GITHUB_REF\", \"sha\": \"$GITHUB_SHA\"}" \
-                    --max-time 30

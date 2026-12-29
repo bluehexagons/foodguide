@@ -18,7 +18,7 @@ dependencies; this may require administrator access. After upgrading Playwright,
 | `npm run check:ci`                          | Run formatting, lint, types, and unit tests without a browser.             |
 | `npm run test:browser:smoke`                | Build the site and run focused Chromium smoke scenarios.                   |
 | `npm run test:browser:localization`         | Build sprites and run ten focused localization scenarios.                  |
-| `npm test`                                  | Run Node's tests, including deployment tests on Linux.                     |
+| `npm test`                                  | Run Node's unit, regression, and packaging tests.                          |
 | `npm run test:browser`                      | Generate sprites and run the full Chromium regression/accessibility suite. |
 | `npm run test:browser -- --browser=firefox` | Run the shared browser suite in Firefox.                                   |
 | `npm run typecheck`                         | Check strict sources and library consumers with both module resolvers.     |
@@ -115,15 +115,6 @@ about pre-load layout in `chrome://juggler/content/content/main.js` and automati
 scroll anchoring are reported separately; application warnings and errors still
 fail the developer-run browser checks.
 
-On Linux, install Git, Bash, `flock` (usually supplied by `util-linux`), and `rsync`
-for the deployment integration tests. Those tests use temporary repositories and
-serving directories to verify asset generation and failure handling. They are
-skipped on other operating systems.
-
-When Go is installed, a separate test uses Go's template parser to verify the
-webhook configuration and JSON escaping of its secret. That test is skipped when
-Go is unavailable; the application itself does not require Go.
-
 ## Layout
 
 | Path                                                                  | Responsibility                                                 |
@@ -147,7 +138,7 @@ Go is unavailable; the application itself does not require Go.
 | `src/strings.ts`, `src/locales/`                                      | Translation helpers and locale dictionaries.                   |
 | `html/style/`, `html/img/`                                            | Styles and original icon assets.                               |
 | `tools/generate-sprites.ts`                                           | Sprite sheet generator using Sharp.                            |
-| `tests/`                                                              | Unit, regression, deployment, and browser smoke tests.         |
+| `tests/`                                                              | Unit, regression, packaging, and browser smoke tests.          |
 | `.github/workflows/`                                                  | Shared checks, CI, and deployment.                             |
 | `basaltwater.json`, `basaltwater-agent.json`, `t3.json`               | Optional [Basaltwater and T3 Code setup](basaltwater.md).      |
 

@@ -6,7 +6,7 @@ at the commands in the [development guide](development.md), which work without i
 | File                                                        | Purpose                                            |
 | ----------------------------------------------------------- | -------------------------------------------------- |
 | [`basaltwater.json`](../basaltwater.json)                   | Site deployment and the CI steps.                  |
-| [`basaltwater-agent.json`](../basaltwater-agent.json)       | Tools the checks need and Firefox runs for agents. |
+| [`basaltwater-agent.json`](../basaltwater-agent.json)       | Firefox test runs for agents.                      |
 | [`t3.json`](../t3.json)                                     | T3 Code actions and dependency setup in worktrees. |
 | [`.basaltwater/cleanup.json`](../.basaltwater/cleanup.json) | Which ignored directories a build recreates.       |
 
@@ -27,9 +27,8 @@ basaltw manifest ci --dry-run --json
 basaltw manifest ci --json
 ```
 
-A worker needs the Node version in `.nvmrc`, plus Git, Bash, `flock` and `rsync` for the
-deployment tests. The dependency audit and Chromium smoke tests run in
-[GitHub Actions](development.md#github-actions), which also gates GitHub Pages.
+A worker needs the Node version in `.nvmrc`. The dependency audit and Chromium smoke tests
+run in [GitHub Actions](development.md#github-actions), which also gates GitHub Pages.
 
 ## Check a production build
 

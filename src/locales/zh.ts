@@ -374,13 +374,14 @@ export const dict = {
 	noteSpeedBonusForSecondsDays: '提供{speed}点移速加成（{percent}），持续{seconds}秒（{days}天）',
 	noteHayfeverSecondsDays: '防止花粉症{seconds}秒（{days}天）',
 	noteProducesAndHealsOverMinutes: '每次产出{count}份；在{minutes}分钟内恢复{health}生命值',
-	noteIncreasesTemperatureByDegreesInSeconds: '在{seconds}秒内提高{degrees}度温度',
 	noteRestoresSanityOverMinutes: '在{minutes}分钟内恢复{sanity}点理智',
-	noteLowersTemperatureByDegreesOverSeconds: '在{seconds}秒内降低{degrees}度温度',
-	noteRaisesTemperatureByDegreesOverSeconds: '在{seconds}秒内提高{degrees}度温度',
 	noteRequiresUncookedTallbirdEgg: '需要未烹饪的高脚鸟蛋',
 	notePlayerCannotEatBeefaloOnly: '玩家不能食用，只能喂给皮弗娄牛',
 	noteDustMothsOnly: '用于喂食尘蛾，玩家不能食用',
+	noteNightVisionMinutes: '提供 {minutes} 分钟夜视，期间共降低 {sanity} 点理智值',
+	noteFeelsHotterForSeconds: '{seconds} 秒内体感环境温度升高 {degrees} 度',
+	noteEdibleWhileWet:
+		'仅在潮湿时可以食用：恢复 {health} 点生命值和 {hunger} 点饥饿值，一天后腐烂',
 	notes: {
 		"The player's health and sanity percentage values are swapped":
 			'交换玩家生命值和理智值的百分比',

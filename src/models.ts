@@ -76,6 +76,8 @@ export interface ItemProperties {
 	note?: string;
 	noteKey?: import('./strings.js').StringKey;
 	noteParams?: TextParams;
+	temperature?: number;
+	temperatureduration?: number;
 	basename?: string;
 }
 export interface FoodProperties extends ItemProperties {
@@ -118,6 +120,8 @@ export interface FoodDefinition extends FoodProperties {
 	raw?: string;
 	dry?: string;
 	wet?: string;
+	/** Icon file name without its extension, when the display name does not match it. */
+	image?: string;
 	preparationType?: PreparationType;
 	modes?: string[];
 	modeOverrides?: Record<string, FoodModeOverride>;
@@ -159,8 +163,6 @@ export interface RecipeDefinition extends ItemProperties {
 	requirements: Requirement[];
 	priority: number;
 	cooktime: number;
-	temperature?: number;
-	temperatureduration?: number;
 	temperaturebump?: number;
 	tags?: string[];
 	weight?: number;

@@ -41,7 +41,7 @@ import {
 	total_day_time,
 } from './constants.js';
 import { food } from './food.js';
-import { AND, COMPARE, NAME, NOT, OR, SPECIFIC, TAG } from './functions.js';
+import { AND, ANY_FORM, COMPARE, NAME, NOT, OR, SPECIFIC, TAG } from './functions.js';
 import { applyModeMetadata } from './mode-utils.js';
 import { formatDuration, formatNumber, resolveNote, t, tagLabel } from './strings.js';
 import { makeLinkable, numericTags } from './utils.js';
@@ -88,7 +88,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		},
 		requirements: [TAG('sweetener', COMPARE('>=', 3)), NOT(TAG('meat'))],
 		priority: 10,
-		foodtype: 'goodies',
+		foodtype: 'veggie',
 		health: -healing_small,
 		hunger: calories_small * 2,
 		perish: perish_slow,
@@ -151,7 +151,12 @@ const definitions: Record<string, RecipeDefinition> = {
 		test: (cooker, names, tags) => {
 			return names.honey && tags.meat && tags.meat <= 1.5 && !tags.inedible;
 		},
-		requirements: [SPECIFIC('honey'), TAG('meat', COMPARE('<=', 1.5)), NOT(TAG('inedible'))],
+		requirements: [
+			SPECIFIC('honey'),
+			TAG('meat'),
+			TAG('meat', COMPARE('<=', 1.5)),
+			NOT(TAG('inedible')),
+		],
 		priority: 2,
 		foodtype: 'meat',
 		health: healing_med,
@@ -325,9 +330,9 @@ const definitions: Record<string, RecipeDefinition> = {
 	ratatouille: {
 		name: 'Ratatouille',
 		test: (cooker, names, tags) => {
-			return !tags.meat && tags.veggie && !tags.inedible;
+			return !tags.meat && !tags.fish && tags.veggie && !tags.inedible;
 		},
-		requirements: [NOT(TAG('meat')), TAG('veggie'), NOT(TAG('inedible'))],
+		requirements: [NOT(TAG('meat')), NOT(TAG('fish')), TAG('veggie'), NOT(TAG('inedible'))],
 		priority: 0,
 		foodtype: 'veggie',
 		health: healing_small,
@@ -353,9 +358,14 @@ const definitions: Record<string, RecipeDefinition> = {
 	fruitmedley: {
 		name: 'Fruit Medley',
 		test: (cooker, names, tags) => {
-			return tags.fruit && tags.fruit >= 3 && !tags.meat && !tags.veggie;
+			return tags.fruit && tags.fruit >= 3 && !tags.meat && !tags.veggie && !tags.fish;
 		},
-		requirements: [TAG('fruit', COMPARE('>=', 3)), NOT(TAG('meat')), NOT(TAG('veggie'))],
+		requirements: [
+			TAG('fruit', COMPARE('>=', 3)),
+			NOT(TAG('meat')),
+			NOT(TAG('veggie')),
+			NOT(TAG('fish')),
+		],
 		priority: 0,
 		foodtype: 'veggie',
 		health: healing_med,
@@ -432,7 +442,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		},
 		requirements: [SPECIFIC('cutlichen'), NAME('eel')],
 		priority: 20,
-		foodtype: 'veggie',
+		foodtype: 'meat',
 		health: healing_med,
 		hunger: calories_medsmall,
 		perish: perish_med,
@@ -513,7 +523,7 @@ const definitions: Record<string, RecipeDefinition> = {
 			NOT(TAG('egg')),
 		],
 		priority: 10,
-		foodtype: 'goodies',
+		foodtype: 'veggie',
 		health: 0,
 		hunger: calories_med,
 		perish: perish_superfast,
@@ -1135,7 +1145,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		requirements: [NAME('slugbug'), TAG('sweetener')],
 		priority: 1,
 		foodtype: 'meat',
-		health: healing_small,
+		health: -healing_small,
 		hunger: calories_superhuge,
 		perish: perish_preserved,
 		sanity: -sanity_tiny,
@@ -1266,7 +1276,12 @@ const definitions: Record<string, RecipeDefinition> = {
 		test: (cooker, names, tags) => {
 			return names.honey && tags.meat && tags.meat <= 1.5 && !tags.inedible;
 		},
-		requirements: [SPECIFIC('honey'), TAG('meat', COMPARE('<=', 1.5)), NOT(TAG('inedible'))],
+		requirements: [
+			SPECIFIC('honey'),
+			TAG('meat'),
+			TAG('meat', COMPARE('<=', 1.5)),
+			NOT(TAG('inedible')),
+		],
 		priority: 2,
 		foodtype: 'meat',
 		health: healing_med,
@@ -1336,6 +1351,8 @@ const definitions: Record<string, RecipeDefinition> = {
 		hunger: calories_large,
 		perish: perish_slow,
 		sanity: sanity_tiny,
+		temperature: hot_food_bonus_temp,
+		temperatureduration: food_temp_long,
 		cooktime: 2,
 		mode: 'together',
 	},
@@ -1400,8 +1417,6 @@ const definitions: Record<string, RecipeDefinition> = {
 		hunger: calories_large * 4,
 		perish: perish_med,
 		sanity: sanity_tiny,
-		temperature: hot_food_bonus_temp,
-		temperatureduration: food_temp_long,
 		cooktime: 0.75,
 		mode: 'together',
 	},
@@ -1536,7 +1551,7 @@ const definitions: Record<string, RecipeDefinition> = {
 				tags.egg
 			);
 		},
-		requirements: [SPECIFIC('butter'), NAME('berries'), TAG('egg')],
+		requirements: [SPECIFIC('butter'), OR(NAME('berries'), NAME('berries_juicy')), TAG('egg')],
 		priority: 10,
 		foodtype: 'veggie',
 		health: healing_huge,
@@ -1597,11 +1612,11 @@ const definitions: Record<string, RecipeDefinition> = {
 				(names.eel || names.eel_cooked || names.pondeel)
 			);
 		},
-		requirements: [OR(NAME('cutlichen'), NAME('kelp')), OR(NAME('eel'), NAME('pondeel'))],
+		requirements: [OR(NAME('cutlichen'), ANY_FORM('kelp')), OR(NAME('eel'), NAME('pondeel'))],
 		priority: 20,
-		foodtype: 'veggie',
+		foodtype: 'meat',
 		health: healing_med,
-		hunger: calories_medsmall,
+		hunger: calories_large,
 		perish: perish_med,
 		sanity: sanity_tiny,
 		cooktime: 0.5,
@@ -1614,7 +1629,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		},
 		requirements: [],
 		trash: true,
-		priority: -2,
+		priority: -10,
 		health: 0,
 		hunger: 0,
 		perish: perish_fast,
@@ -1740,7 +1755,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		requirements: [
 			NAME('acorn'),
 			TAG('seed', COMPARE('>=', 1)),
-			NAME('berries'),
+			OR(NAME('berries'), NAME('berries_juicy')),
 			TAG('fruit', COMPARE('>=', 1)),
 			NOT(TAG('meat')),
 			NOT(TAG('veggie')),
@@ -1831,7 +1846,7 @@ const definitions: Record<string, RecipeDefinition> = {
 				tags.fish >= 1
 			);
 		},
-		requirements: [NAME('kelp', COMPARE('=', 2)), TAG('fish', COMPARE('>=', 1))],
+		requirements: [ANY_FORM('kelp', COMPARE('=', 2)), TAG('fish', COMPARE('>=', 1))],
 		priority: 20,
 		foodtype: 'meat',
 		health: healing_med,
@@ -1844,9 +1859,14 @@ const definitions: Record<string, RecipeDefinition> = {
 	ceviche_dst: {
 		name: 'Ceviche',
 		test: (cooker, names, tags) => {
-			return tags.fish && tags.fish >= 2 && tags.frozen;
+			return tags.fish && tags.fish >= 2 && tags.frozen && !tags.inedible && !tags.egg;
 		},
-		requirements: [TAG('fish', COMPARE('>=', 2)), TAG('frozen')],
+		requirements: [
+			TAG('fish', COMPARE('>=', 2)),
+			TAG('frozen'),
+			NOT(TAG('inedible')),
+			NOT(TAG('egg')),
+		],
 		priority: 20,
 		foodtype: 'meat',
 		health: healing_med,
@@ -2028,7 +2048,12 @@ const definitions: Record<string, RecipeDefinition> = {
 				!tags.inedible
 			);
 		},
-		requirements: [NAME('pepper'), TAG('meat', COMPARE('<=', 1.5)), NOT(TAG('inedible'))],
+		requirements: [
+			NAME('pepper'),
+			TAG('meat'),
+			TAG('meat', COMPARE('<=', 1.5)),
+			NOT(TAG('inedible')),
+		],
 		priority: 20,
 		foodtype: 'meat',
 		health: healing_medlarge,
@@ -2038,8 +2063,6 @@ const definitions: Record<string, RecipeDefinition> = {
 		cooktime: 2,
 		temperature: hot_food_bonus_temp,
 		temperatureduration: food_temp_long,
-		noteKey: 'noteIncreasesTemperatureByDegreesInSeconds',
-		noteParams: { degrees: 40, seconds: 15 },
 		mode: 'together',
 	},
 	mashedpotatoes: {
@@ -2089,7 +2112,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		],
 		priority: 20,
 		foodtype: 'veggie',
-		health: healing_medlarge,
+		health: healing_small,
 		hunger: calories_med,
 		perish: perish_slow,
 		sanity: sanity_large,
@@ -2155,7 +2178,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		health: healing_large,
 		hunger: calories_large,
 		perish: perish_med,
-		sanity: sanity_tiny,
+		sanity: sanity_med,
 		cooktime: 0.5,
 		mode: 'together',
 	},
@@ -2171,7 +2194,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		requirements: [NAME('barnacle', COMPARE('>=', 2)), TAG('veggie', COMPARE('>=', 2))],
 		priority: 30,
 		foodtype: 'meat',
-		health: healing_med / 2,
+		health: healing_medlarge,
 		hunger: calories_large * 2,
 		perish: perish_fast,
 		sanity: healing_med,
@@ -2222,7 +2245,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		name: 'Soothing Tea',
 		test: (cooker, names, tags) => {
 			return (
-				names.forgetmelots &&
+				(names.forgetmelots || names.forgetmelots_dried) &&
 				tags.sweetener &&
 				tags.frozen &&
 				!tags.monster &&
@@ -2236,7 +2259,7 @@ const definitions: Record<string, RecipeDefinition> = {
 			);
 		},
 		requirements: [
-			NAME('forgetmelots'),
+			ANY_FORM('forgetmelots'),
 			TAG('sweetener'),
 			TAG('frozen'),
 			NOT(TAG('monster')),
@@ -2249,7 +2272,7 @@ const definitions: Record<string, RecipeDefinition> = {
 			NOT(TAG('inedible')),
 		],
 		priority: 1,
-		foodtype: 'goodies',
+		foodtype: 'veggie',
 		health: healing_small,
 		hunger: 0,
 		sanity: sanity_med,
@@ -2273,9 +2296,9 @@ const definitions: Record<string, RecipeDefinition> = {
 		priority: 40,
 		foodtype: 'meat',
 		health: healing_huge,
-		hunger: calories_large + calories_medsmall,
-		sanity: 0,
-		perish: perish_med,
+		hunger: calories_superhuge,
+		sanity: sanity_med,
+		perish: perish_slow,
 		cooktime: 2,
 		mode: 'together',
 	},
@@ -2314,8 +2337,8 @@ const definitions: Record<string, RecipeDefinition> = {
 		priority: 30,
 		foodtype: 'meat',
 		health: healing_med,
-		hunger: calories_med,
-		sanity: sanity_med,
+		hunger: calories_large,
+		sanity: sanity_small,
 		perish: perish_slow,
 		temperature: hot_food_bonus_temp,
 		temperatureduration: food_temp_long,
@@ -2330,10 +2353,12 @@ const definitions: Record<string, RecipeDefinition> = {
 		requirements: [NAME('fig'), NAME('froglegs')],
 		priority: 1,
 		foodtype: 'meat',
-		health: healing_medsmall,
-		hunger: calories_medsmall,
-		sanity: sanity_small,
+		health: healing_med,
+		hunger: calories_med,
+		sanity: sanity_tiny,
 		perish: perish_slow,
+		temperature: hot_food_bonus_temp,
+		temperatureduration: food_temp_long,
 		cooktime: 1,
 		mode: 'together',
 	},
@@ -2362,8 +2387,6 @@ const definitions: Record<string, RecipeDefinition> = {
 		perish: perish_slow,
 		temperature: cold_food_bonus_temp,
 		temperatureduration: food_temp_long,
-		noteKey: 'noteLowersTemperatureByDegreesOverSeconds',
-		noteParams: { degrees: 15, seconds: 15 },
 		cooktime: 1,
 		mode: 'together',
 	},
@@ -2373,6 +2396,7 @@ const definitions: Record<string, RecipeDefinition> = {
 			return tags.meat && tags.meat < 1 && tags.frozen && tags.frozen >= 2 && !tags.inedible;
 		},
 		requirements: [
+			TAG('meat'),
 			TAG('meat', COMPARE('<', 1)),
 			TAG('frozen', COMPARE('>=', 2)),
 			NOT(TAG('inedible')),
@@ -2385,8 +2409,6 @@ const definitions: Record<string, RecipeDefinition> = {
 		perish: perish_med,
 		temperature: hot_food_bonus_temp,
 		temperatureduration: food_temp_brief,
-		noteKey: 'noteRaisesTemperatureByDegreesOverSeconds',
-		noteParams: { degrees: 5, seconds: 5 },
 		cooktime: 0.5,
 		mode: 'together',
 	},
@@ -2516,7 +2538,7 @@ const definitions: Record<string, RecipeDefinition> = {
 			return (
 				tags.inedible &&
 				tags.seed &&
-				names.forgetmelots &&
+				(names.forgetmelots || names.forgetmelots_dried) &&
 				!tags.monster &&
 				!tags.meat &&
 				!tags.fish &&
@@ -2529,7 +2551,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		requirements: [
 			TAG('inedible'),
 			TAG('seed'),
-			NAME('forgetmelots'),
+			ANY_FORM('forgetmelots'),
 			NOT(TAG('monster')),
 			NOT(TAG('meat')),
 			NOT(TAG('fish')),
@@ -2624,7 +2646,7 @@ const definitions: Record<string, RecipeDefinition> = {
 		test: (cooker, names, tags) => {
 			return names.batnose && names.kelp && tags.dairy && tags.dairy >= 1;
 		},
-		requirements: [NAME('batnose'), NAME('kelp'), TAG('dairy', COMPARE('>=', 1))],
+		requirements: [SPECIFIC('batnose'), SPECIFIC('kelp'), TAG('dairy', COMPARE('>=', 1))],
 		priority: 55,
 		health: 0,
 		hunger: 187.5,
@@ -2632,6 +2654,22 @@ const definitions: Record<string, RecipeDefinition> = {
 		perish: perish_slow,
 		cooktime: 2,
 		note: 'While worn, restores 3.9 Hunger every 5 seconds (187.5 in total, over 4 minutes), while reducing Sanity by 1.33 per minute (Wurt gains +1.33 sanity/min, Wigfrid refuses to wear this)',
+		mode: 'together',
+	},
+	shroombait: {
+		name: 'Stuffed Night Cap',
+		test: (cooker, names, _tags) => {
+			return names.moon_mushroom >= 2 && names.monstermeat;
+		},
+		requirements: [SPECIFIC('moon_mushroom', COMPARE('>=', 2)), SPECIFIC('monstermeat')],
+		priority: 30,
+		foodtype: 'meat',
+		health: -healing_med,
+		hunger: calories_medsmall,
+		sanity: -sanity_med,
+		perish: perish_slow,
+		cooktime: 1,
+		noteKey: 'notePutsPlayerToSleep',
 		mode: 'together',
 	},
 	dustmeringue: {
@@ -2922,6 +2960,14 @@ for (const [key, definition] of Object.entries(definitions)) {
 }
 export const recipes = initializeCollection(items);
 
+const temperatureNote = ({ temperature, temperatureduration }: Food | Recipe) =>
+	temperature && temperatureduration !== undefined
+		? t('noteProvidesHeatFor', {
+				heat: temperature,
+				duration: formatDuration('sec', temperatureduration),
+			})
+		: '';
+
 export const updateRecipeText = () => {
 	for (let i = 0; i < recipes.length; i++) {
 		const recipe = recipes[i];
@@ -2942,13 +2988,9 @@ export const updateRecipeText = () => {
 		if (recipe.noteKey || recipe.baseNote) {
 			notes.push(resolveNote(recipe.noteKey, recipe.noteParams, recipe.baseNote));
 		}
-		if (recipe.temperature && recipe.temperatureduration !== undefined) {
-			notes.push(
-				t('noteProvidesHeatFor', {
-					heat: recipe.temperature,
-					duration: formatDuration('sec', recipe.temperatureduration),
-				}),
-			);
+		const heat = temperatureNote(recipe);
+		if (heat) {
+			notes.push(heat);
 		}
 		if (recipe.temperaturebump) {
 			notes.push(t('noteHeatWhenConsumed', { heat: recipe.temperaturebump }));
@@ -2981,29 +3023,34 @@ const taggify = (tag: string, name?: string) => {
 	return `[tag:${tag}|${tagLabel(tag, name)}]`;
 };
 
+/** Tags in display order, with fallback labels where the identifier reads poorly. */
+const foodTags: [tag: keyof Food & string, label?: string][] = [
+	['fruit'],
+	['veggie', 'vegetable'],
+	['meat'],
+	['egg'],
+	['fish'],
+	['magic'],
+	['decoration'],
+	['inedible'],
+	['monster', 'monster food'],
+	['sweetener'],
+	['fat'],
+	['dairy'],
+	['jellyfish'],
+	['antihistamine'],
+	['filter'],
+	['bug'],
+	['bone'],
+];
 const buildFoodTagsInfo = (f: Food) => {
 	const info = [];
-	f.fruit && info.push(taggify('fruit') + (f.fruit === 1 ? '' : `\xd7${formatNumber(f.fruit)}`));
-	f.veggie &&
-		info.push(
-			taggify('veggie', 'vegetable') +
-				(f.veggie === 1 ? '' : `\xd7${formatNumber(f.veggie)}`),
-		);
-	f.meat && info.push(taggify('meat') + (f.meat === 1 ? '' : `\xd7${formatNumber(f.meat)}`));
-	f.egg && info.push(taggify('egg') + (f.egg === 1 ? '' : `\xd7${formatNumber(f.egg)}`));
-	f.fish && info.push(taggify('fish') + (f.fish === 1 ? '' : `\xd7${formatNumber(f.fish)}`));
-	f.magic && info.push(taggify('magic'));
-	f.decoration && info.push(taggify('decoration'));
-	f.inedible && info.push(taggify('inedible'));
-	f.monster && info.push(taggify('monster', 'monster food'));
-	f.sweetener && info.push(taggify('sweetener'));
-	f.fat && info.push(taggify('fat'));
-	f.dairy && info.push(taggify('dairy'));
-	f.jellyfish && info.push(taggify('jellyfish'));
-	f.antihistamine && info.push(taggify('antihistamine'));
-	f.filter && info.push(taggify('filter'));
-	f.bug && info.push(taggify('bug'));
-	f.bone && info.push(taggify('bone'));
+	for (const [tag, label] of foodTags) {
+		const amount = Number(f[tag] || 0);
+		if (amount) {
+			info.push(taggify(tag, label) + (amount === 1 ? '' : `\xd7${formatNumber(amount)}`));
+		}
+	}
 	f.comment && info.push(f.comment);
 	f.roughage && info.push(taggify('roughage'));
 	return info;
@@ -3066,10 +3113,10 @@ export const updateFoodRecipes = (includedRecipes: Recipe[] | RecipeCollection) 
 			f.info += `${f.info ? '[|]' : ''}${t('foodInfoCannotAdd')}`;
 		}
 
-		if (f.note) {
-			f.info += `[|]${resolveNote(f.noteKey, f.noteParams, f.note)}`;
-		} else if (f.noteKey) {
-			f.info += `[|]${resolveNote(f.noteKey, f.noteParams)}`;
+		for (const note of [resolveNote(f.noteKey, f.noteParams, f.note), temperatureNote(f)]) {
+			if (note) {
+				f.info += `[|]${note}`;
+			}
 		}
 
 		f.info = makeLinkable(f.info);

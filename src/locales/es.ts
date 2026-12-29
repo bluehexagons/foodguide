@@ -418,16 +418,16 @@ export const dict = {
 	noteHayfeverSecondsDays: 'Evita la fiebre del heno durante {seconds} segundos ({days} días)',
 	noteProducesAndHealsOverMinutes:
 		'La receta produce {count}; cura {health} de salud en {minutes} minutos',
-	noteIncreasesTemperatureByDegreesInSeconds:
-		'Aumenta la temperatura en {degrees} grados en {seconds} segundos',
 	noteRestoresSanityOverMinutes: 'Restaura {sanity} de cordura en {minutes} min',
-	noteLowersTemperatureByDegreesOverSeconds:
-		'Baja la temperatura {degrees} grados en {seconds} segundos',
-	noteRaisesTemperatureByDegreesOverSeconds:
-		'Sube la temperatura {degrees} grados en {seconds} segundos',
 	noteRequiresUncookedTallbirdEgg: 'Requiere un huevo de pájaro alto sin cocinar',
 	notePlayerCannotEatBeefaloOnly: 'No puede comerlo el jugador; solo puede darse a los Beefalo',
 	noteDustMothsOnly: 'Se usa para alimentar a las polvolillas; el jugador no puede comerlo',
+	noteNightVisionMinutes:
+		'Da visión nocturna durante {minutes} minutos, que quita {sanity} de cordura en ese tiempo',
+	noteFeelsHotterForSeconds:
+		'Hace que el entorno se sienta {degrees} grados más caluroso durante {seconds} segundos',
+	noteEdibleWhileWet:
+		'Solo se puede comer mojado: restaura {health} de salud y {hunger} de hambre, y se estropea en un día',
 	notes: {
 		"The player's health and sanity percentage values are swapped":
 			'Se intercambian los porcentajes de salud y cordura del jugador',

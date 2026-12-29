@@ -422,16 +422,16 @@ const defaultStrings = {
 	noteHayfeverSecondsDays: 'Prevents hayfever for {seconds} seconds ({days} days)',
 	noteProducesAndHealsOverMinutes:
 		'Recipe produces {count}; heals {health} health over {minutes} minutes',
-	noteIncreasesTemperatureByDegreesInSeconds:
-		'Increases temperature by {degrees} degrees in {seconds} seconds',
 	noteRestoresSanityOverMinutes: 'Restores {sanity} sanity over {minutes} min',
-	noteLowersTemperatureByDegreesOverSeconds:
-		'Lowers temperature by {degrees} degrees over {seconds} seconds',
-	noteRaisesTemperatureByDegreesOverSeconds:
-		'Raises temperature by {degrees} degrees over {seconds} seconds',
 	noteRequiresUncookedTallbirdEgg: 'Requires uncooked Tallbird Egg',
 	notePlayerCannotEatBeefaloOnly: 'Cannot be eaten by the player, only given to Beefalo',
 	noteDustMothsOnly: 'Used to feed Dust Moths, cannot be eaten by the player',
+	noteNightVisionMinutes:
+		'Gives night vision for {minutes} minutes, draining {sanity} sanity over that time',
+	noteFeelsHotterForSeconds:
+		'Makes the surroundings feel {degrees} degrees hotter for {seconds} seconds',
+	noteEdibleWhileWet:
+		'Can only be eaten while wet: restores {health} health and {hunger} hunger, and spoils in a day',
 
 	/*
 	 * One-off note text still attached directly to food/recipe entries.

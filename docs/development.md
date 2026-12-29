@@ -530,8 +530,9 @@ files, normalizes them to 64-pixel cells, and excludes the background texture.
 generate and copy these files together with the rest of `html/`.
 
 Add recipe changes to `src/recipes.ts` and ingredient changes to `src/food.ts`.
-Keep recipe `test` functions and displayed `requirements` consistent, and add a
-regression for the ingredient combination or mode involved. Preserve mode-specific
+Keep recipe `test` functions and displayed `requirements` consistent, and record the
+value or combination in `tests/game-data.test.js`. The [data guide](data.md#checking-values-against-the-game)
+lists the game scripts used and what to watch for. Preserve mode-specific
 keys and cross-references as described in the [data guide](data.md).
 
 ## Dependency maintenance

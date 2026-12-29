@@ -35,13 +35,13 @@ canonical data values, identifiers, and search syntax are unchanged.
 
 ## Game name sources
 
-Names were extracted on 2026-10-17 from `STRINGS.NAMES.*` entries in these
-snapshots of the game-script translation catalogs:
+Names come from `STRINGS.NAMES.*` entries in these snapshots of the game-script
+translation catalogs:
 
 - Don't Starve Together: [game scripts at
-  `0dea2f76e0321ecc6c9faa8e1e5bdd80a5fc1b64`](https://github.com/taichunmin/dont-starve-together-game-scripts/tree/0dea2f76e0321ecc6c9faa8e1e5bdd80a5fc1b64/languages)
-  (snapshot committed 2024-09-09), `spanish.po`, `chinese_s.po`, `russian.po`, and
-  `portuguese_br.po`.
+  `4b97dd2`](https://github.com/zhuyifei1999/dst-scripts/tree/4b97dd2) (build 768999,
+  December 2026), `spanish.po`, `chinese_s.po`, `russian.po`, and `portuguese_br.po`.
+  All existing names were compared with this snapshot on 2026-12-29.
 - Don't Starve, including Shipwrecked and Hamlet: [game scripts at
   `a4e5cb267f7ec0bb6c740d2b1bba391881eeb4d7`](https://github.com/taichunmin/dont-starve-game-scripts/tree/a4e5cb267f7ec0bb6c740d2b1bba391881eeb4d7/languages)
   (snapshot committed 2019-07-28), `spanish.po`, `chinese_s.po`, `russian.po`, and
@@ -67,7 +67,9 @@ Resolve names by prefab ID first, then by the catalog's English `msgid` where th
 guide uses an alias. Strip the guide-only `_dst` suffix from recipe IDs, including
 `pumpkincookie_dst`, `asparagussoup_dst`, `lobsterbisque_dst`, and
 `lobsterdinner_dst`. Matching by ID also handles wording differences such as
-Red Cap / Red Mushroom, Fish Meat / Raw Fish, and Wobster / Lobster. The static
+Fish Meat / Raw Fish and Wobster / Lobster. The guide's `red_mushroom`,
+`green_mushroom` and `blue_mushroom` are the picked caps, so use `RED_CAP`,
+`GREEN_CAP` and `BLUE_CAP` rather than the names of the growing plants. The static
 favorite-food aliases Cave Banana, Cooked Cave Banana, and Pomegranates use the
 Banana, Cooked Banana, and Pomegranate translations.
 
@@ -131,7 +133,7 @@ requirement tag in `strings.tags`, then translate it in each bundled locale.
 Coverage tests check the data entries as well as the dictionaries, so adding a
 raw note or tag cannot silently bypass translation. Prefer existing parameterized
 notes for shared effects. The Warly heating and cooling foods use the signed
-temperature bonuses and five-minute duration from the same Together snapshot's
+temperature bonuses and five-minute duration from
 [`preparedfoods_warly.lua`](https://github.com/taichunmin/dont-starve-together-game-scripts/blob/0dea2f76e0321ecc6c9faa8e1e5bdd80a5fc1b64/preparedfoods_warly.lua)
 and
 [`tuning.lua`](https://github.com/taichunmin/dont-starve-together-game-scripts/blob/0dea2f76e0321ecc6c9faa8e1e5bdd80a5fc1b64/tuning.lua).

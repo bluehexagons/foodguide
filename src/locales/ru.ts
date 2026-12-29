@@ -389,16 +389,16 @@ export const dict = {
 	noteHayfeverSecondsDays: 'Защищает от сенной лихорадки {seconds} сек. ({days} дн.)',
 	noteProducesAndHealsOverMinutes:
 		'Из рецепта получается {count}; восстанавливает {health} здоровья за {minutes} мин.',
-	noteIncreasesTemperatureByDegreesInSeconds:
-		'Повышает температуру на {degrees}° за {seconds} сек.',
 	noteRestoresSanityOverMinutes: 'Восстанавливает {sanity} рассудка за {minutes} мин.',
-	noteLowersTemperatureByDegreesOverSeconds:
-		'Понижает температуру на {degrees}° за {seconds} сек.',
-	noteRaisesTemperatureByDegreesOverSeconds:
-		'Повышает температуру на {degrees}° за {seconds} сек.',
 	noteRequiresUncookedTallbirdEgg: 'Требуется сырое яйцо долговязой птицы',
 	notePlayerCannotEatBeefaloOnly: 'Игрок не может это съесть; можно только скормить бифало',
 	noteDustMothsOnly: 'Еда для пыльных мотыльков; игроку несъедобна',
+	noteNightVisionMinutes:
+		'Даёт ночное зрение на {minutes} мин, отнимая за это время {sanity} рассудка',
+	noteFeelsHotterForSeconds:
+		'На {seconds} секунд окружающая температура ощущается на {degrees} градусов выше',
+	noteEdibleWhileWet:
+		'Можно съесть только мокрым: восстанавливает {health} здоровья и {hunger} сытости, портится за день',
 	notes: {
 		"The player's health and sanity percentage values are swapped":
 			'Меняет местами процентные значения здоровья и рассудка игрока',

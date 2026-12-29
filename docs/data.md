@@ -7,17 +7,17 @@ library modules; the full website and artwork are available from the repository.
 
 ## Entry points
 
-| Import                 | Contents                                                                           |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `foodguide`            | Initialized collections, constants, predicates, mode helpers, and bundled locales. |
-| `foodguide/food`       | Keyed food records and preparation cross-references.                               |
-| `foodguide/recipes`    | Recipe records, collection initialization, and `updateFoodRecipes`.                |
-| `foodguide/constants`  | Game units, mode flags, character definitions, and multipliers.                    |
-| `foodguide/functions`  | Recipe requirement builders such as `AND`, `OR`, `NAME`, and `TAG`.                |
-| `foodguide/mode-utils` | Mode masks, character applicability, and stat modifier helpers.                    |
-| `foodguide/strings`    | Translation registration, selection, and formatting.                               |
-| `foodguide/locales`    | Registration of bundled Spanish and Chinese dictionaries.                          |
-| `foodguide/utils`      | Ingredient accumulation and DOM helpers such as `makeImage`.                       |
+| Import                 | Contents                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| `foodguide`            | Initialized collections, constants, predicates, mode helpers, and bundled locales.           |
+| `foodguide/food`       | Keyed food records and preparation cross-references.                                         |
+| `foodguide/recipes`    | Recipe records, collection initialization, and `updateFoodRecipes`.                          |
+| `foodguide/constants`  | Game units, mode flags, character definitions, and multipliers.                              |
+| `foodguide/functions`  | Recipe requirement builders such as `AND`, `OR`, `NAME`, `ANY_FORM`, and `TAG`.              |
+| `foodguide/mode-utils` | Mode masks, character applicability, and stat modifier helpers.                              |
+| `foodguide/strings`    | Translation registration, selection, and formatting.                                         |
+| `foodguide/locales`    | Registration of the bundled Spanish, Chinese, Russian and Brazilian Portuguese dictionaries. |
+| `foodguide/utils`      | Ingredient accumulation and DOM helpers such as `makeImage`.                                 |
 
 DOM helpers need a browser document when called. `foodguide/strings` alone does
 not register bundled locales; import `foodguide/locales` or the main entry point
@@ -66,6 +66,10 @@ whose reverse link points to Fish Morsel. This keeps raw inputs in the correct
 preparation category. The [Fish Morsel data](https://dontstarve.wiki.gg/wiki/Fish_Morsel/DST)
 also lists the cooked form's six-day spoilage time.
 
+Icons come from the display name: Fishy Jerky uses `html/img/fishy_jerky.png`. When
+two foods share a name but not artwork, as Shipwrecked and DST Wobsters do, set
+`image` in the definition to the icon's file name without its extension.
+
 ## Filter by game and character
 
 ```js
@@ -87,3 +91,32 @@ tag totals. The UI passes `null` as the cooker. When several recipes match, the
 highest priority wins; equal-priority recipes may produce multiple outcomes.
 `updateFoodRecipes(availableRecipes)` rebuilds localized presentation links and
 per-food recipe suggestions; it mutates the shared food records.
+
+## Checking values against the game
+
+Values were last compared with these unpacked game scripts on 2026-12-29. They are
+unofficial public mirrors, so prefer an installed game when one is available.
+
+| Game                                                  | Build                  | Scripts                                                                                                                                             |
+| ----------------------------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Don't Starve Together                                 | 768999, December 2026  | [`4b97dd2`](https://github.com/zhuyifei1999/dst-scripts/tree/4b97dd2), compared with a [second mirror](https://github.com/CN-DST-DEVELOPER/scripts) |
+| Don't Starve, Reign of Giants, Shipwrecked and Hamlet | 571392, September 2023 | [`ds_gamescripts`](https://github.com/penguin0616/ds_gamescripts)                                                                                   |
+
+`cooking.lua` holds ingredient tags, `preparedfoods*.lua` the recipes, `prefabs/`
+the food stats and `tuning.lua` the named amounts. A few details are easy to miss:
+
+- An edible item that sets no health or hunger restores 10 of each. Blubber and
+  Nettle rely on this.
+- When a prefab calls `SetPerishTime` more than once, the last call wins.
+- An ingredient tag needs a real item behind it. `cooking.lua` lists a cooked
+  mandrake, but the item's id is `cookedmandrake`, so the pot refuses it.
+- Player food types are meat, veggie, insect, seeds, generic and goodies. Twigs, raw
+  Birchnuts and a dry Nutribrick have stats that players cannot use.
+
+Guide ids sometimes differ from the game's, such as `morsel` for `smallmeat` and
+`red_mushroom` for `red_cap`. Keep them, because saved inventories and shared links
+use them. Set `foodtype: 'meat'` on meat that Webber gains nothing from eating raw,
+and `ismeat` on ordinary raw meat. Wigfrid can eat either.
+
+`tests/game-data.test.js` records the checked values and tests every recipe's
+displayed requirements against its cooking rule.

@@ -62,6 +62,17 @@ export const uncommonCookingIngredients: readonly string[] = [
 	'batnose',
 	'refined_dust',
 	'milkywhites',
+	'dorsalfin',
+	'ancientfruit_nightvision',
+	'mitegland',
+	'wx78_foodbrick',
+	'petals_dried',
+	'petals_evil_dried',
+	'foliage_dried',
+	'succulent_picked_dried',
+	'firenettles_dried',
+	'tillweed_dried',
+	'moon_tree_blossom_dried',
 ];
 const uncommon = new Set(uncommonCookingIngredients);
 

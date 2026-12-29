@@ -1,6 +1,6 @@
 import { food } from './food.js';
 import { tagLabel, itemName, t, formatNumber } from './strings.js';
-import type { IngredientNames, IngredientTags, Requirement, Quantity } from './models.js';
+import type { Food, IngredientNames, IngredientTags, Requirement, Quantity } from './models.js';
 export type { IngredientNames, IngredientTags, Requirement } from './models.js';
 
 export interface CompareQty extends Quantity {
@@ -33,6 +33,18 @@ const NAMETest = function (
 	_tags: IngredientTags,
 ) {
 	return (names[this.name] || 0) + (names[`${this.name}_cooked`] || 0);
+};
+const ANYFORMTest = function (
+	this: { name: string },
+	_cooker: unknown,
+	names: IngredientNames,
+	_tags: IngredientTags,
+) {
+	return (
+		(names[this.name] || 0) +
+		(names[`${this.name}_cooked`] || 0) +
+		(names[`${this.name}_dried`] || 0)
+	);
 };
 const NOTTest = function (
 	this: { item: Requirement },
@@ -67,9 +79,14 @@ const ORString = function (this: { item1: Requirement; item2: Requirement }) {
 const COMPAREString = function (this: CompareQty) {
 	return this.op + formatNumber(this.qty);
 };
+const itemForms = (item: Food) =>
+	`[*${item.name}|${item.img} ${itemName(item)}]${item.cook ? `[*${item.cook.name}|${item.cook.img}]` : ''}${item.raw ? `[*${item.raw.name}|${item.raw.img}]` : ''}`;
 const NAMEString = function (this: { name: string; qty?: Quantity }) {
+	return `${itemForms(food[this.name])}${this.qty ? this.qty : ''}`;
+};
+const ANYFORMString = function (this: { name: string; qty?: Quantity }) {
 	const item = food[this.name];
-	return `[*${item.name}|${item.img} ${itemName(item)}]${item.cook ? `[*${item.cook.name}|${item.cook.img}]` : ''}${item.raw ? `[*${item.raw.name}|${item.raw.img}]` : ''}${this.qty ? this.qty : ''}`;
+	return `${itemForms(item)}${item.dry ? `[*${item.dry.name}|${item.dry.img}]` : ''}${this.qty ? this.qty : ''}`;
 };
 const NOTString = function (this: { item: Requirement }) {
 	return `${this.item.toString().substring(0, this.item.toString().length - 1)}|strike]`;
@@ -135,6 +152,13 @@ export const NAME = (name: string, qty?: Quantity): Requirement => ({
 	qty: qty || NOQTY,
 	test: NAMETest,
 	toString: NAMEString,
+});
+/** ANY_FORM includes the cooked and dried variants, unlike NAME. */
+export const ANY_FORM = (name: string, qty?: Quantity): Requirement => ({
+	name,
+	qty: qty || NOQTY,
+	test: ANYFORMTest,
+	toString: ANYFORMString,
 });
 export const SPECIFIC = (name: string, qty?: Quantity): Requirement => ({
 	name,

@@ -41,6 +41,7 @@ export const calories_morehuge = 100; // todo: make this the same logic as game 
 export const healing_tiny = 1;
 export const healing_small = 3;
 export const healing_medsmall = 8;
+export const healing_moremedsmall = 15;
 export const healing_med = 20;
 export const healing_medlarge = 30;
 export const healing_large = 40;

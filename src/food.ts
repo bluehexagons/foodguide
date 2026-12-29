@@ -46,7 +46,7 @@ import {
 	total_day_time,
 } from './constants.js';
 import { applyModeMetadata } from './mode-utils.js';
-import { makeLinkable, stats } from './utils.js';
+import { stats } from './utils.js';
 
 const definitions: Record<string, FoodDefinition> = {
 	//--------------------------------------------------------------------------------\\
@@ -3077,7 +3077,7 @@ for (const [key, definition] of Object.entries(definitions)) {
 		bestSanityType: 'raw',
 	};
 	applyModeMetadata(item, modes);
-	item.modeNode = makeLinkable(`[tag:${mode}|img/${modes[mode].img}]`);
+	item.modeNode = `[tag:${mode}|img/${modes[mode].img}]`;
 	items[key] = item;
 }
 // Explicit reverse links take precedence over automatic links from other foods

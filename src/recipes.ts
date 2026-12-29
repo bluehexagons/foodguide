@@ -2998,7 +2998,7 @@ export const updateRecipeText = ({ link = true }: { link?: boolean } = {}) => {
 	}
 };
 
-updateRecipeText();
+updateRecipeText({ link: false });
 
 /// Food-related code that needs to run after the recipes object is fully set up
 

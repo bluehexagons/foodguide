@@ -307,7 +307,7 @@ import './locales/index.js';
 			}
 		}
 	});
-	// Most foods and recipes never appear in a table, so build their links when a row first needs them.
+	// Most foods and recipes never appear in a table, so build their details and links lazily.
 	let foodLinks = new Map<string, Linkable>();
 	const linkFoodText = (text: string) => {
 		let linked = foodLinks.get(text);
@@ -317,8 +317,19 @@ import './locales/index.js';
 		}
 		return linked;
 	};
-	const refreshFoodRecipes = (matchRecipes = true) => {
+	let foodRecipesDirty: 'mode' | 'locale' | null = 'mode';
+	const markFoodRecipesDirty = (kind: 'mode' | 'locale') => {
 		foodLinks = new Map();
+		if (kind === 'mode' || foodRecipesDirty === null) {
+			foodRecipesDirty = kind;
+		}
+	};
+	const ensureFoodRecipes = () => {
+		if (!foodRecipesDirty) {
+			return;
+		}
+		const matchRecipes = foodRecipesDirty === 'mode';
+		foodRecipesDirty = null;
 		updateFoodRecipes(
 			matchRecipes
 				? recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask))
@@ -326,8 +337,9 @@ import './locales/index.js';
 			{ link: false, matchRecipes },
 		);
 	};
-	updateRecipeText({ link: false });
-	refreshFoodRecipes();
+	if (getLocale() !== 'en') {
+		updateRecipeText({ link: false });
+	}
 
 	const langPicker = document.querySelector<HTMLSelectElement>('#language-picker');
 	if (langPicker) {
@@ -365,9 +377,8 @@ import './locales/index.js';
 			langPicker.value = getLocale();
 		}
 		updateRecipeText({ link: false });
-		// Rebuild per-food info (tag chips, "dry in N days") so localized
-		// labels appear without redoing mode-dependent recipe matching.
-		refreshFoodRecipes(false);
+		// Rebuild per-food info lazily when a food table renders.
+		markFoodRecipesDirty('locale');
 		if (simulatorLocaleRefresh) {
 			const simPanel = document.getElementById('simulator');
 			if (simPanel?.hidden) {
@@ -480,7 +491,7 @@ import './locales/index.js';
 		statMultipliers = modeMultipliers();
 		characterFoodModifiers = getCharacterFoodModifiers(currentCharacter, characters);
 
-		refreshFoodRecipes();
+		markFoodRecipesDirty('mode');
 
 		if (document.getElementById('statistics')?.hasChildNodes()) {
 			statisticsGrinder?.dispose();
@@ -770,6 +781,7 @@ import './locales/index.js';
 	};
 
 	const makeFoodRow = (item: Food) => {
+		ensureFoodRecipes();
 		let perish = formatPerish(item.perish);
 
 		if (item.cook && (item.cook.perish || 0) !== (item.perish || 0)) {
@@ -1089,10 +1101,13 @@ import './locales/index.js';
 		workspace.className = 'analyzer-workspace';
 		const introduction = document.createElement('div');
 		introduction.className = 'instructions analysis-introduction';
-		const heading = makeElement('h2');
-		const intro = makeElement('p');
-		const costHelp = makeElement('p');
+		const heading = makeElement('h2', t('statisticsHeading'));
+		heading.setAttribute('data-i18n', 'statisticsHeading');
+		const intro = makeElement('p', t('statisticsIntro'));
+		intro.setAttribute('data-i18n', 'statisticsIntro');
+		const costHelp = makeElement('p', t('statisticsCostHelp'));
 		costHelp.className = 'section-note';
+		costHelp.setAttribute('data-i18n', 'statisticsCostHelp');
 		if (excludeDefault) {
 			introduction.append(heading, intro, costHelp);
 			workspace.append(introduction);
@@ -1102,14 +1117,12 @@ import './locales/index.js';
 		let clearResults = () => {};
 
 		const updateMakableButtonLabel = () => {
-			makableButton.textContent = isCalculating ? t('calculating') : t('calculateRecipes');
-			heading.textContent = t('statisticsHeading');
-			intro.textContent = t('statisticsIntro');
-			costHelp.textContent = t('statisticsCostHelp');
+			const key = isCalculating ? 'calculating' : 'calculateRecipes';
+			makableButton.setAttribute('data-i18n', key);
+			makableButton.textContent = t(key);
 		};
 		updateMakableButtonLabel();
 		makableButton.className = 'makablebutton';
-		document.addEventListener('foodguide:localechange', updateMakableButtonLabel);
 		const initializeGrinder = () =>
 			(() => {
 				clearResults();
@@ -1625,7 +1638,6 @@ import './locales/index.js';
 			clearResults: () => clearResults(),
 			dispose: () => {
 				clearResults();
-				document.removeEventListener('foodguide:localechange', updateMakableButtonLabel);
 			},
 		};
 	};
@@ -2498,6 +2510,11 @@ import './locales/index.js';
 			};
 
 			let disposeActiveDiscoveryGrinder = () => {};
+			const pickerPanel = picker.closest<HTMLElement>('[role=tabpanel]');
+			const refreshInitialPicker = () => {
+				refreshPicker(false);
+				updateRecipes();
+			};
 			if (parent.id === 'ingredients') {
 				//simulator
 				loadSimulatorIngredients = items => {
@@ -2840,8 +2857,13 @@ import './locales/index.js';
 				}
 				ensureEmptySlot();
 				if (loaded) {
-					refreshPicker(false);
-					updateRecipes();
+					disposeActiveDiscoveryGrinder();
+					if (pickerPanel?.hidden) {
+						deferPanelRefresh(pickerPanel, refreshInitialPicker);
+					} else {
+						refreshPicker(false);
+						updateRecipes();
+					}
 				}
 			};
 			pickerRestorers[index](savedState.pickers?.[index] ?? []);
@@ -3070,7 +3092,11 @@ import './locales/index.js';
 				},
 			);
 
-			refreshPicker();
+			if (pickerPanel?.hidden) {
+				deferPanelRefresh(pickerPanel, refreshInitialPicker);
+			} else {
+				refreshPicker(false);
+			}
 
 			clearSearchBtn.className = 'clearsearchbtn';
 			clearSearchBtn.type = 'button';
@@ -3289,7 +3315,9 @@ import './locales/index.js';
 				false,
 			);
 
-			updateRecipes();
+			if (!pickerPanel?.hidden) {
+				updateRecipes();
+			}
 
 			stateWriters.push(state => {
 				state.pickers ??= [];
@@ -3326,7 +3354,6 @@ import './locales/index.js';
 					ensureEmptySlot();
 				}
 			};
-			const pickerPanel = picker.closest<HTMLElement>('[role=tabpanel]');
 			const refreshPickerForMode = () => {
 				refreshPicker();
 				updateRecipes();

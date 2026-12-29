@@ -16,7 +16,7 @@ import type { SpriteManifest } from '../html/models.js';
  *   html/img/sprites/sprites.json  (manifest)
  */
 
-import sharp from 'sharp';
+import sharp, { type OverlayOptions } from 'sharp';
 import { createHash } from 'node:crypto';
 import { readdir, mkdir, unlink, writeFile } from 'node:fs/promises';
 import { join, extname } from 'node:path';
@@ -93,26 +93,28 @@ async function main() {
 		);
 
 		// Prepare all image buffers in parallel
-		const composites: { input: Buffer; left: number; top: number }[] = [];
+		const composites: OverlayOptions[] = [];
 
 		const results = await Promise.all(
 			sheetFiles.map(async (filename, i) => {
 				const filePath = join(IMG_DIR, filename);
 				try {
-					const buffer = await sharp(filePath)
+					const { data, info } = await sharp(filePath)
 						.resize(CELL_SIZE, CELL_SIZE, {
 							fit: 'contain',
 							background: { r: 0, g: 0, b: 0, alpha: 0 },
 						})
-						.png()
-						.toBuffer();
+						.ensureAlpha()
+						.raw()
+						.toBuffer({ resolveWithObject: true });
 
 					const col = i % COLUMNS;
 					const row = Math.floor(i / COLUMNS);
 
 					return {
 						filename,
-						buffer,
+						data,
+						info,
 						col,
 						row,
 						x: col * CELL_SIZE,
@@ -133,7 +135,12 @@ async function main() {
 			}
 
 			composites.push({
-				input: result.buffer,
+				input: result.data,
+				raw: {
+					width: result.info.width,
+					height: result.info.height,
+					channels: result.info.channels,
+				},
 				left: result.x,
 				top: result.y,
 			});

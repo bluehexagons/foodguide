@@ -418,6 +418,23 @@ describe('strings locale behavior', () => {
 			strings.registerLocale('x-number-test', 'Number test', { noteHeatDelta: '{heat}' });
 			strings.setLocale('x-number-test');
 			assert.equal(strings.t('noteHeatDelta', { heat: 0.5 }), '0.5');
+			for (const locale of ['en', 'es', 'ru', 'ar-EG']) {
+				if (locale === 'ar-EG') {
+					strings.registerLocale('ar-EG', 'Arabic', {});
+				}
+				strings.setLocale(locale);
+				const expected = new Intl.NumberFormat(locale, {
+					useGrouping: false,
+					maximumFractionDigits: 20,
+				});
+				for (const value of [0, -0, 1, -42, 0.5, -1.25, 1e-7, 1e22, NaN, Infinity]) {
+					assert.equal(
+						strings.formatNumber(value),
+						Number.isFinite(value) ? expected.format(value) : String(value),
+						`${locale}: ${Object.is(value, -0) ? '-0' : value}`,
+					);
+				}
+			}
 		} finally {
 			strings.setLocale('en');
 		}

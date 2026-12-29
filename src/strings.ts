@@ -638,6 +638,7 @@ const locales: Record<string, LocaleEntry> = {
 
 let activeLocale = 'en';
 const numberFormatters = new Map<string, Intl.NumberFormat>();
+const fastNumberDecimals = new Map<string, string | null>();
 
 /**
  * Register a translation dictionary. Missing keys fall back to English.
@@ -768,13 +769,45 @@ export function formatNumber(value: number): string {
 	if (!Number.isFinite(value)) {
 		return String(value);
 	}
+	let decimal = fastNumberDecimals.get(activeLocale);
+	if (decimal === undefined) {
+		let formatter = numberFormatters.get(activeLocale);
+		if (!formatter) {
+			const options = { useGrouping: false, maximumFractionDigits: 20 };
+			try {
+				formatter = new Intl.NumberFormat(activeLocale, options);
+			} catch {
+				// Custom dictionary codes need not be valid Intl locale identifiers.
+				formatter = new Intl.NumberFormat('en', options);
+			}
+			numberFormatters.set(activeLocale, formatter);
+		}
+		const probe = formatter.format(-1.5);
+		decimal =
+			formatter.format(0) === '0' && (probe === '-1.5' || probe === '-1,5')
+				? probe.charAt(2)
+				: null;
+		fastNumberDecimals.set(activeLocale, decimal);
+	}
+	if (decimal !== null) {
+		if (Object.is(value, -0)) {
+			return '-0';
+		}
+		const abs = Math.abs(value);
+		if (Number.isInteger(value) && abs < 1e21) {
+			return String(value);
+		}
+		if (abs >= 1e-6 && abs < 1e21) {
+			const text = String(value);
+			return decimal === '.' ? text : text.replace('.', decimal);
+		}
+	}
 	let formatter = numberFormatters.get(activeLocale);
 	if (!formatter) {
 		const options = { useGrouping: false, maximumFractionDigits: 20 };
 		try {
 			formatter = new Intl.NumberFormat(activeLocale, options);
 		} catch {
-			// Custom dictionary codes need not be valid Intl locale identifiers.
 			formatter = new Intl.NumberFormat('en', options);
 		}
 		numberFormatters.set(activeLocale, formatter);
@@ -941,11 +974,13 @@ const textAttributes = [
 	'title',
 	'value',
 ];
+const textAttributePrefix = 'data-i18n-attr-';
+const textAttributeSet = new Set(textAttributes);
 const translatableSelector = [
 	'data-i18n',
 	'data-i18n-name',
 	'data-i18n-html',
-	...textAttributes.map(name => `data-i18n-attr-${name}`),
+	...textAttributes.map(name => `${textAttributePrefix}${name}`),
 ]
 	.map(name => `[${name}]`)
 	.join();
@@ -965,24 +1000,68 @@ export function applyTranslations(root?: ParentNode) {
 		nodes.unshift(scope);
 	}
 
-	for (const el of nodes) {
-		if (el.hasAttribute('data-i18n')) {
-			el.textContent = translateAttribute(el.getAttribute('data-i18n') || '');
+	const htmlNodes: Element[] = [];
+	const attrNodes: Element[] = [];
+	for (let i = 0; i < nodes.length; i++) {
+		const el = nodes[i];
+		const i18nKey = el.getAttribute('data-i18n');
+		if (i18nKey !== null) {
+			const next = translateAttribute(i18nKey);
+			if (el.textContent !== next) {
+				el.textContent = next;
+			}
 		}
-		if (el.hasAttribute('data-i18n-name')) {
-			el.textContent = localizedName(el.getAttribute('data-i18n-name') || '');
+		const nameKey = el.getAttribute('data-i18n-name');
+		if (nameKey !== null) {
+			const next = localizedName(nameKey);
+			if (el.textContent !== next) {
+				el.textContent = next;
+			}
 		}
-	}
-	for (const el of nodes) {
 		if (el.hasAttribute('data-i18n-html')) {
-			el.innerHTML = translateAttribute(el.getAttribute('data-i18n-html') || '');
+			htmlNodes.push(el);
+		}
+		const attrs = el.attributes;
+		if (attrs) {
+			for (let a = 0; a < attrs.length; a++) {
+				if (attrs[a].name.startsWith(textAttributePrefix)) {
+					attrNodes.push(el);
+					break;
+				}
+			}
+		} else {
+			attrNodes.push(el);
 		}
 	}
-	for (const el of nodes) {
-		for (const name of textAttributes) {
-			const key = el.getAttribute(`data-i18n-attr-${name}`);
-			if (key !== null) {
-				el.setAttribute(name, translateAttribute(key));
+	for (let i = 0; i < htmlNodes.length; i++) {
+		const el = htmlNodes[i];
+		el.innerHTML = translateAttribute(el.getAttribute('data-i18n-html') || '');
+	}
+	for (let i = 0; i < attrNodes.length; i++) {
+		const el = attrNodes[i];
+		const attrs = el.attributes;
+		if (attrs) {
+			for (let a = 0; a < attrs.length; a++) {
+				const attrName = attrs[a].name;
+				if (attrName.startsWith(textAttributePrefix)) {
+					const target = attrName.slice(textAttributePrefix.length);
+					if (textAttributeSet.has(target)) {
+						const next = translateAttribute(attrs[a].value);
+						if (el.getAttribute(target) !== next) {
+							el.setAttribute(target, next);
+						}
+					}
+				}
+			}
+		} else {
+			for (const name of textAttributes) {
+				const key = el.getAttribute(`${textAttributePrefix}${name}`);
+				if (key !== null) {
+					const next = translateAttribute(key);
+					if (el.getAttribute(name) !== next) {
+						el.setAttribute(name, next);
+					}
+				}
 			}
 		}
 	}

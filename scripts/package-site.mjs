@@ -44,8 +44,35 @@ const entries = new Map(
 			path.slice('dist/'.length),
 		]),
 );
+const preloadTags = [];
+const foodguideBundle = Object.entries(metafile.outputs).find(
+	([, artifact]) => artifact.entryPoint === 'html/foodguide.js',
+);
+if (foodguideBundle) {
+	for (const imported of foodguideBundle[1].imports) {
+		if (imported.kind === 'import-statement' && imported.path.startsWith('dist/')) {
+			preloadTags.push(
+				`\t\t<link rel="modulepreload" href="${imported.path.slice('dist/'.length)}" />`,
+			);
+		}
+	}
+}
+const spriteManifest = JSON.parse(
+	await readFile(new URL('../dist/img/sprites/sprites.json', import.meta.url), 'utf8'),
+);
+preloadTags.push(
+	'\t\t<link rel="preload" href="img/sprites/sprites.json" as="fetch" crossorigin />',
+);
+for (const sheet of spriteManifest.sheets) {
+	preloadTags.push(`\t\t<link rel="preload" href="${sheet}" as="image" type="image/webp" />`);
+}
 const index = new URL('../dist/index.html', import.meta.url);
-const html = (await readFile(index, 'utf8')).replaceAll(/\s*<link rel="modulepreload"[^>]*>/g, '');
+const html = (await readFile(index, 'utf8'))
+	.replaceAll(/\s*<link rel="modulepreload"[^>]*>/g, '')
+	.replace(
+		/(<link rel="manifest")/,
+		preloadTags.length ? `${preloadTags.join('\n')}\n\t\t$1` : '$1',
+	);
 await writeFile(
 	index,
 	html.replaceAll(

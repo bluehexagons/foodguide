@@ -5053,6 +5053,11 @@ test('repeated picker edits release replaced tables immediately', async t => {
 			assert.equal(registry.count, audit.live, JSON.stringify(audit));
 		}
 	};
+	// Reference tables are created on the first visit to their tabs.
+	for (const tab of ['foodlist', 'crockpot']) {
+		await page.locator(`#navbar [data-tab="${tab}"]`).click();
+		await page.locator(`#${tab} table`).waitFor();
+	}
 	await assertReleased();
 	for (const { tab, slots } of [
 		{ tab: 'simulator', slots: '#ingredients' },
@@ -6061,7 +6066,10 @@ test('personal cookbook and backups support loading, explicit sharing, import va
 	assert.doesNotMatch(page.url(), /ingredients=/, JSON.stringify(diagnostics));
 	await page.locator('#cookbook-dish-name').fill('Camp dinner');
 	await page.getByRole('button', { name: 'Save dish', exact: true }).click();
-	assert.equal(await page.getByRole('button', { name: /^Camp dinner Load dish/ }).count(), 1);
+	const campDinner = page.getByRole('button', { name: /^Camp dinner Load dish/ });
+	// The cookbook opens after the queued write completes.
+	await campDinner.first().waitFor();
+	assert.equal(await campDinner.count(), 1);
 	assert.match(
 		await page.locator('.cookbook-card-footer > span').textContent(),
 		/Don't Starve Together \/ Warly/,

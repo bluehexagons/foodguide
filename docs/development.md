@@ -90,7 +90,7 @@ npm run test:browser -- --browser=firefox
 ```
 
 The full suite covers accessibility scans plus layout and interaction matrices. On a
-3-core VM it takes about 15 minutes in Chromium and 16 in Firefox. Chromium audits
+3-core VM it takes about 11 minutes in Chromium and 13 in Firefox. Chromium audits
 every theme and language pair, 294 scans in all. Firefox alternates themes between
 languages, 147 scans, so each language and display is still covered once. Tests share
 one browser and open their own contexts, which keeps their storage apart.

@@ -437,8 +437,12 @@ const createBrowserFixture = async (t, directory = 'html') => {
  * all, so their contents are set aside first. Pass `wholePage` to keep them in place, which
  * catches clashes between panels such as repeated ids.
  */
-const findAccessibilityViolations = (page, { wholePage = false } = {}) =>
-	page.evaluate(async keepHidden => {
+const findAccessibilityViolations = async (page, { wholePage = false } = {}) => {
+	// Colors are only final once theme and hover transitions end.
+	await page.waitForFunction(() =>
+		document.getAnimations().every(animation => animation.playState !== 'running'),
+	);
+	return page.evaluate(async keepHidden => {
 		const hidden = keepHidden
 			? []
 			: [...document.querySelectorAll('[role=tabpanel]')].filter(
@@ -459,6 +463,7 @@ const findAccessibilityViolations = (page, { wholePage = false } = {}) =>
 			hidden.forEach((panel, index) => panel.append(contents[index]));
 		}
 	}, wholePage);
+};
 
 const createSavedPage = (browser, baseUrl, state, options = {}) =>
 	browser.newPage({
@@ -1208,6 +1213,10 @@ test('picked markers and quantities survive picker rebuilds and remain distinct 
 		);
 		for (const colorScheme of ['light', 'dark']) {
 			await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+			await page.waitForFunction(
+				theme => document.documentElement.dataset.theme === theme,
+				colorScheme,
+			);
 			const violations = await page.evaluate(async () => {
 				const { violations } = await window.axe.run({
 					runOnly: {
@@ -1706,6 +1715,18 @@ test('wide tables have localized names and keyboard scrolling only while overflo
 		assert.equal(await page.getByRole('table', { name, exact: true }).count(), 1);
 		assert.equal(await page.getByRole('region', { name, exact: true }).count(), 1);
 	}
+	// Tables in closed tabs take a new language when their tab opens.
+	await page.locator('#tab-simulator').click();
+	await page.locator('#language-picker').selectOption('es');
+	await page.locator('#tab-crockpot').click();
+	const spanishTable = page.getByRole('table', { name: 'Lista de recetas', exact: true });
+	assert.equal(await spanishTable.count(), 1);
+	assert.equal(await spanishTable.locator('th[aria-sort]').getAttribute('aria-sort'), sortBefore);
+	assert.equal(
+		await spanishTable.getByRole('link', { name: 'Albóndigas', exact: true }).count(),
+		1,
+	);
+	await page.locator('#language-picker').selectOption('en');
 	await page.setViewportSize({ width: 3200, height: 812 });
 	await page.waitForFunction(
 		() => document.querySelector('#recipes .table-scroll-wrapper').tabIndex === -1,
@@ -2059,9 +2080,6 @@ const auditAccessibility = async (t, { display, options, theme, locale }) => {
 	await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 	await page.evaluate(axe.source);
 	const audit = async context => {
-		await page.waitForFunction(() =>
-			document.getAnimations().every(animation => animation.playState !== 'running'),
-		);
 		const violations = await findAccessibilityViolations(page, {
 			wholePage: context.tab === 'gameinfo',
 		});
@@ -5539,6 +5557,10 @@ test('large recipe groups allow direct browsing without rendering the whole data
 	await page.evaluate(axe.source);
 	for (const theme of ['light', 'dark']) {
 		await page.emulateMedia({ colorScheme: theme });
+		await page.waitForFunction(
+			theme => document.documentElement.dataset.theme === theme,
+			theme,
+		);
 		for (const locale of ['en', 'es', 'zh']) {
 			await page.locator('#language-picker').selectOption(locale);
 			const violations = await findAccessibilityViolations(page);
@@ -6525,9 +6547,6 @@ test('personal inventory, cookbook and sharing dialogs remain accessible on touc
 		for (const locale of ['en', 'es', 'zh']) {
 			await page.locator('#language-picker').selectOption(locale);
 			const audit = async context => {
-				await page.waitForFunction(() =>
-					document.getAnimations().every(a => a.playState !== 'running'),
-				);
 				const violations = await findAccessibilityViolations(page);
 				assert.deepEqual(violations, [], `${theme}/${locale}/${context}`);
 				assert.equal(
@@ -6812,9 +6831,6 @@ test('About and Game Info are navigable, localized, and accessible on narrow scr
 			await page.locator('#language-picker').selectOption(locale);
 			for (const tab of ['about', 'gameinfo']) {
 				await page.locator(`#tab-${tab}`).click();
-				await page.waitForFunction(() =>
-					document.getAnimations().every(animation => animation.playState !== 'running'),
-				);
 				const violations = await findAccessibilityViolations(page);
 				assert.deepEqual(violations, [], `${theme}/${locale}/${tab}`);
 				assert.equal(
@@ -6914,9 +6930,6 @@ test('compact portrait headers keep named icon controls, full language choices, 
 		await page.locator('#personal-options-button').tap();
 		assert.equal(await page.locator('#options-language').inputValue(), locale);
 		await page.locator('dialog[open] .personal-dialog-close').tap();
-		await page.waitForFunction(() =>
-			document.getAnimations().every(animation => animation.playState !== 'running'),
-		);
 		const violations = await findAccessibilityViolations(page);
 		assert.deepEqual(violations, [], locale);
 	}

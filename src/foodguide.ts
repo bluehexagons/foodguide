@@ -1044,7 +1044,13 @@ import './locales/index.js';
 				const modifyRecipe = characterFoodModifiers.modifyItem;
 				const analysisMode = modeMask;
 				const idealIngredients: Food[] = [];
+				const idealSet = new Set<Food>();
 				const makableRecipes: string[] = [];
+				const seenRecipes = new Set<string>();
+				const recipeStats = new Map<
+					Recipe,
+					{ health: number; hunger: number; sanity: number }
+				>();
 				const recipeControls = new Map<string, HTMLButtonElement>();
 				const ingredientControls = new Map<string, HTMLButtonElement>();
 				const filters = createAnalysisFilters({
@@ -1072,7 +1078,8 @@ import './locales/index.js';
 				};
 
 				const tryPush = (ingredient: Food) => {
-					if (!ingredient.uncookable && !ingredient.skip) {
+					if (!ingredient.uncookable && !ingredient.skip && !idealSet.has(ingredient)) {
+						idealSet.add(ingredient);
 						idealIngredients.push(ingredient);
 					}
 				};
@@ -1084,48 +1091,22 @@ import './locales/index.js';
 						raw = ingredient.raw,
 						wet = ingredient.wet;
 					if (!ingredient.skip) {
-						if (
-							!ingredient.uncookable &&
-							(!ingredient.cooked || ingredient.ideal) &&
-							idealIngredients.indexOf(ingredient) === -1
-						) {
+						if (!ingredient.cooked || ingredient.ideal) {
 							tryPush(ingredient);
 						}
 					} else {
-						if (
-							cook &&
-							!cook.uncookable &&
-							!cook.skip &&
-							idealIngredients.indexOf(cook) === -1
-						) {
+						if (cook && !cook.uncookable && !cook.skip) {
 							tryPush(cook);
-						} else if (
-							dry &&
-							!dry.uncookable &&
-							!dry.skip &&
-							idealIngredients.indexOf(dry) === -1
-						) {
+						} else if (dry && !dry.uncookable && !dry.skip) {
 							tryPush(dry);
 						}
 					}
 
-					if (
-						ingredient.cooked &&
-						raw &&
-						!raw.uncookable &&
-						!raw.skip &&
-						idealIngredients.indexOf(raw) === -1
-					) {
+					if (ingredient.cooked && raw) {
 						tryPush(raw);
 					}
 
-					if (
-						ingredient.rackdried &&
-						wet &&
-						!wet.uncookable &&
-						!wet.skip &&
-						idealIngredients.indexOf(wet) === -1
-					) {
+					if (ingredient.rackdried && wet) {
 						tryPush(wet);
 					}
 				}
@@ -1416,25 +1397,27 @@ import './locales/index.js';
 				const calculationControl = getRealRecipesFromCollection(
 					idealIngredients,
 					data => {
+						const recipe = data.recipe;
+						const recipeId = recipe.id;
 						// row update
-						if (makableRecipes.indexOf(data.recipe.id) === -1) {
+						if (!seenRecipes.has(recipeId)) {
+							seenRecipes.add(recipeId);
 							let i = 0;
 
 							for (i = 0; i < makableRecipes.length; i++) {
-								if (data.recipe.id < makableRecipes[i]) {
+								if (recipeId < makableRecipes[i]) {
 									break;
 								}
 							}
 
-							makableRecipes.splice(i, 0, data.recipe.id);
+							makableRecipes.splice(i, 0, recipeId);
 
 							const img = makeImage(recipes[makableRecipes[i].toLowerCase()].img);
 
-							const recipeId = data.recipe.id;
 							img.dataset.recipe = recipeId;
 							const button = recipeFilterControls.add(
 								img,
-								data.recipe,
+								recipe,
 								reverse => {
 									if (reverse) {
 										filters.toggleRecipeExclusion(recipeId);
@@ -1450,26 +1433,34 @@ import './locales/index.js';
 							recipeFilterControls.update(button, filters.recipeState(recipeId));
 						}
 
-						const mods = modifyRecipe(data.recipe, analysisMode);
-						const health = (mods.health ?? data.recipe.health ?? 0) * recipeMultiplier;
-						const hunger = (mods.hunger ?? data.recipe.hunger ?? 0) * recipeMultiplier;
-						const sanity = (mods.sanity ?? data.recipe.sanity ?? 0) * recipeMultiplier;
+						let stats = recipeStats.get(recipe);
+						if (!stats) {
+							const mods = modifyRecipe(recipe, analysisMode);
+							stats = {
+								health: (mods.health ?? recipe.health ?? 0) * recipeMultiplier,
+								hunger: (mods.hunger ?? recipe.hunger ?? 0) * recipeMultiplier,
+								sanity: (mods.sanity ?? recipe.sanity ?? 0) * recipeMultiplier,
+							};
+							recipeStats.set(recipe, stats);
+						}
+						const { health, hunger, sanity } = stats;
+						const { health: ihealth, hunger: ihunger, sanity: isanity } = data.tags;
 						const row: AnalysisRow = {
 							...data,
-							name: data.recipe.name,
+							name: recipe.name,
 							health,
 							hunger,
-							ihealth: data.tags.health,
-							ihunger: data.tags.hunger,
-							isanity: data.tags.sanity,
-							healthpls: health - data.tags.health,
-							hungerpls: hunger - data.tags.hunger,
-							sanitypls: sanity - data.tags.sanity,
-							healthpct: percentageGain(data.tags.health, health),
-							hungerpct: percentageGain(data.tags.hunger, hunger),
-							sanitypct: percentageGain(data.tags.sanity, sanity),
+							ihealth,
+							ihunger,
+							isanity,
+							healthpls: health - ihealth,
+							hungerpls: hunger - ihunger,
+							sanitypls: sanity - isanity,
+							healthpct: percentageGain(ihealth, health),
+							hungerpct: percentageGain(ihunger, hunger),
+							sanitypct: percentageGain(isanity, sanity),
 							sanity,
-							perish: data.recipe.perish,
+							perish: recipe.perish,
 						};
 						made.push(row);
 					},

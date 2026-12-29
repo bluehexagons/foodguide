@@ -14,17 +14,19 @@ export const groupConsecutiveRows = <T>(
 	matches: (item: T) => boolean = () => true,
 ): ConsecutiveGroup<T>[] => {
 	const groups: ConsecutiveGroup<T>[] = [];
-	for (const item of items) {
+	let lastGroup: ConsecutiveGroup<T> | undefined;
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i];
 		if (!matches(item)) {
 			continue;
 		}
 		const key = keyOf(item);
-		let group = groups.at(-1);
-		if (!group || group.key !== key) {
-			group = { item, key, items: [] };
-			groups.push(group);
+		if (!lastGroup || lastGroup.key !== key) {
+			lastGroup = { item, key, items: [item] };
+			groups.push(lastGroup);
+		} else {
+			lastGroup.items.push(item);
 		}
-		group.items.push(item);
 	}
 	return groups;
 };

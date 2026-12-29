@@ -75,15 +75,30 @@ export function createAnalysisFilters({
 		matches({ recipe, ingredients }: Pick<AnalysisRow, 'recipe' | 'ingredients'>) {
 			if (
 				(requiredRecipe && recipe.id !== requiredRecipe) ||
-				blockedRecipes.has(recipe.id) ||
-				ingredients.some(item => blockedIngredients.has(item.key))
+				(blockedRecipes.size > 0 && blockedRecipes.has(recipe.id))
 			) {
 				return false;
 			}
+			if (blockedIngredients.size > 0) {
+				for (let i = 0; i < ingredients.length; i++) {
+					if (blockedIngredients.has(ingredients[i].key)) {
+						return false;
+					}
+				}
+			}
 			// This runs for every retained row; avoid copying a set for each match.
-			for (const id of requiredIngredients) {
-				if (!ingredients.some(item => item.key === id)) {
-					return false;
+			if (requiredIngredients.size > 0) {
+				for (const id of requiredIngredients) {
+					let found = false;
+					for (let i = 0; i < ingredients.length; i++) {
+						if (ingredients[i].key === id) {
+							found = true;
+							break;
+						}
+					}
+					if (!found) {
+						return false;
+					}
 				}
 			}
 			return true;

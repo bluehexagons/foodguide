@@ -119,6 +119,19 @@ test('sibling preparation variants have a consistent order regardless of their i
 	}
 });
 
+test('name sorting preserves tied row order across repeated duplicate names in both directions', () => {
+	const a1 = { name: 'Meatballs', id: 1 };
+	const a2 = { name: 'Meatballs', id: 2 };
+	const b1 = { name: 'Pierogi', id: 3 };
+	const b2 = { name: 'Pierogi', id: 4 };
+	const summary = { name: 'Sum:Total', id: 0 };
+	const rows = [summary, b1, a1, b2, a2];
+	sortTableRows(rows, 'name', { summaryRows: 1 });
+	assert.deepEqual(rows, [summary, a1, a2, b1, b2]);
+	sortTableRows(rows, 'name', { summaryRows: 1, invert: true });
+	assert.deepEqual(rows, [summary, b1, b2, a1, a2]);
+});
+
 test('the name comparator orders actual food variants consistently in both directions', () => {
 	const items = Array.from(food);
 	for (const a of items) {

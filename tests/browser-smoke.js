@@ -3672,6 +3672,7 @@ test('analysis groups consecutive sorted recipes and loads combinations into the
 			{ hasTouch, viewport: { width: 1280, height: 800 } },
 		);
 		const diagnostics = trackDiagnostics(page);
+		await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
 		await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 		await page.locator('#tab-simulator').click();
 		const simulatorSearch = page.locator('#simulator .ingredientpicker');
@@ -3847,8 +3848,11 @@ test('analysis groups consecutive sorted recipes and loads combinations into the
 		await simulatorSearch.fill('recipe:Meatballs');
 		assert.equal(await simulatorSearch.inputValue(), 'Meatballs');
 		await page.locator('#tab-statistics').click();
+		// Pause timers before starting Statistics so a fast engine cannot finish before Pause is clicked.
+		await page.clock.pauseAt(new Date('2026-01-01T01:00:00Z'));
 		await page.locator('#statistics .makablebutton').click();
 		await page.locator('#statistics .pauseButton').click();
+		await page.clock.resume();
 		assertCollapsedRuns(await captureRows('#statistics'));
 		const statsToggle = page.locator('#statistics .table-group-toggle').first();
 		assert.ok((await statsToggle.count()) > 0);
@@ -3985,18 +3989,23 @@ test('statistics default exclusions keep visible sprites and recalculation follo
 		version: 'dontstarve',
 	});
 	const diagnostics = trackDiagnostics(page);
+	await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
 	await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+	let clockHour = 0;
 	for (const [version, meatKey] of [
 		['dontstarve', 'meat'],
 		['together', 'meat@together'],
 	]) {
 		await page.locator(`.version-btn[data-version="${version}"]`).click();
+		// Pause timers so the first batch yields deterministically before testing Pause focus.
+		await page.clock.pauseAt(new Date(Date.UTC(2026, 0, 1, ++clockHour)));
 		const calculate = page.locator('#statistics .makablebutton');
 		await calculate.focus();
 		await calculate.press('Enter');
 		const pause = page.locator('#statistics .pauseButton');
 		assert.equal(await pause.evaluate(e => e === document.activeElement), true);
 		await pause.press('Enter');
+		await page.clock.resume();
 		assert.equal(await calculate.isVisible(), false);
 		assert.equal(await pause.textContent(), 'Resume');
 		assert.equal(

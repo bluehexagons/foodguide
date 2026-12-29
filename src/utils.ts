@@ -268,7 +268,11 @@ const bestStatKeys: Record<BestStat, Stat> = {
  */
 export const numericTags = (item: object): IngredientTags => {
 	const tags: IngredientTags = {};
-	for (const [key, value] of Object.entries(item)) {
+	for (const key in item) {
+		if (!Object.hasOwn(item, key)) {
+			continue;
+		}
+		const value = (item as Record<string, unknown>)[key];
 		if (typeof value === 'number' || typeof value === 'boolean') {
 			tags[key] = Number(value);
 		}
@@ -282,13 +286,24 @@ export const accumulateIngredients = (
 	statMultipliers: StatMultipliers,
 	{ modifyItem, modeMask = 0 }: { modifyItem?: ModifyItem; modeMask?: number } = {},
 ) => {
-	for (const item of items) {
+	for (let i = 0; i < items.length; i++) {
+		const item = items[i];
 		if (item === null) {
 			continue;
 		}
 		names[item.id] = 1 + (names[item.id] || 0);
 		const itemMods = modifyItem?.(item, modeMask);
-		for (const [key, value] of Object.entries(numericTags(item))) {
+		const record = item as unknown as Record<string, unknown>;
+		const hasBestHealth = 'bestHealth' in item;
+		for (const key in item) {
+			if (!Object.hasOwn(item, key)) {
+				continue;
+			}
+			const raw = record[key];
+			if (typeof raw !== 'number' && typeof raw !== 'boolean') {
+				continue;
+			}
+			const value = typeof raw === 'number' ? raw : raw ? 1 : 0;
 			if (key === 'perish') {
 				tags[key] = Math.min(tags[key] || perish_preserved, value);
 			} else {
@@ -296,7 +311,7 @@ export const accumulateIngredients = (
 				if (isStat[key]) {
 					val = itemMods?.[key as Stat] ?? val;
 					val *= statMultipliers[item.preparationType] ?? 1;
-				} else if (isBestStat[key] && 'bestHealth' in item) {
+				} else if (isBestStat[key] && hasBestHealth) {
 					const preparation = item[`${key as BestStat}Type`];
 					const prepared =
 						preparation === 'cooked'

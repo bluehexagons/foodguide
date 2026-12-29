@@ -1,9 +1,16 @@
 import assert from 'node:assert';
 import { describe, it } from 'node:test';
 
-import { defaultStatMultipliers, TOGETHER, VANILLA, baseModes } from '../html/constants.js';
+import {
+	defaultStatMultipliers,
+	TOGETHER,
+	VANILLA,
+	baseModes,
+	characters,
+} from '../html/constants.js';
 import { food } from '../html/food.js';
 import { recipes } from '../html/recipes.js';
+import { getActiveMultipliers, getCharacterFoodModifiers } from '../html/mode-utils.js';
 import { createRecipeAnalyzer } from '../html/recipe-analyzer.js';
 import { combinationGenerator, createRecipeCalculator } from '../html/recipe-calculator.js';
 
@@ -137,6 +144,74 @@ describe('recipe analyzer', () => {
 			);
 			while (scheduler.runNext()) {}
 			assert.deepStrictEqual(results, expected);
+			assert.ok(results.length > 0);
+		}
+	});
+
+	it('agrees with the Simulator on character-adjusted stats across modes', () => {
+		for (const [version, mode, character] of [
+			['together', TOGETHER, 'warly'],
+			['together', TOGETHER, 'webber'],
+			['together', TOGETHER, 'wigfrid'],
+			['shipwrecked', baseModes.shipwrecked.mask, 'warly'],
+		]) {
+			const scheduler = createScheduler();
+			const options = {
+				...analyzerOptions(scheduler),
+				getModeMask: () => mode,
+				getCharMask: () => characters[character].bit,
+				getStatMultipliers: () =>
+					getActiveMultipliers(
+						version === 'shipwrecked' ? 'dontstarve' : version,
+						{ shipwrecked: version === 'shipwrecked' },
+						character,
+						characters,
+						defaultStatMultipliers,
+					),
+				getItemModifiers: () => getCharacterFoodModifiers(character, characters).modifyItem,
+			};
+			const { getRecipes } = createRecipeCalculator(options);
+			const items = [
+				...enoughIngredientsForMultipleBatches,
+				food.monstermeat,
+				food.dragonfruit,
+			];
+			const expected = [];
+			const next = combinationGenerator(items.length, combination => {
+				const ingredients = combination.map(index => items[index]);
+				const rows = getRecipes(ingredients);
+				const potential = rows[1];
+				const candidates = rows.filter(
+					recipe => 'id' in recipe && !recipe.trash && recipe.foodtype !== 'roughage',
+				);
+				const winners = candidates.filter(
+					recipe => recipe.priority === candidates[0]?.priority,
+				);
+				for (const recipe of winners) {
+					expected.push({
+						recipe: recipe.id,
+						ingredients: ingredients.map(item => item.key),
+						tags: {
+							health: potential.health,
+							hunger: potential.hunger,
+							sanity: potential.sanity,
+						},
+						multiple: winners.length > 1,
+					});
+				}
+			});
+			while (next(50)) {}
+			const results = [];
+			createRecipeAnalyzer(options).analyze(items, result =>
+				results.push({
+					recipe: result.recipe.id,
+					ingredients: result.ingredients.map(item => item.key),
+					tags: result.tags,
+					multiple: result.multiple,
+				}),
+			);
+			while (scheduler.runNext()) {}
+			assert.deepStrictEqual(results, expected, `${version}/${character}`);
 			assert.ok(results.length > 0);
 		}
 	});

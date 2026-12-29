@@ -320,16 +320,19 @@ export const combinationGenerator = (
 		}
 		while (batch--) {
 			callback(current);
-			current[0]++;
-			let overflow = 0;
-
-			while (current[overflow] >= length) {
-				overflow++;
-				if (overflow === size) {
-					complete = true;
-					return false;
+			if (++current[0] < length) {
+				continue;
+			}
+			let overflow = 1;
+			while (overflow < size) {
+				if (++current[overflow] < length) {
+					break;
 				}
-				current[overflow]++;
+				overflow++;
+			}
+			if (overflow === size) {
+				complete = true;
+				return false;
 			}
 
 			let check = size;

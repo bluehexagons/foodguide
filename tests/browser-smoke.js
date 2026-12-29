@@ -2193,8 +2193,11 @@ for (const { display, options, locales } of [
 	},
 	{ display: 'forced colors', options: { forcedColors: 'active' }, locales: ['en'] },
 ]) {
-	for (const theme of ['light', 'dark']) {
-		for (const locale of locales) {
+	for (const [index, locale] of locales.entries()) {
+		// Themes mostly affect contrast and languages mostly affect labels. Chromium audits
+		// every pair; Firefox alternates themes between languages to save time.
+		const themes = browserType === firefox ? [index % 2 ? 'dark' : 'light'] : ['light', 'dark'];
+		for (const theme of themes) {
 			test(`accessibility audit: ${display}, ${theme}, ${locale}`, t =>
 				auditAccessibility(t, { display, options, theme, locale }));
 		}

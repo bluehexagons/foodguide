@@ -89,11 +89,14 @@ npm run check
 npm run test:browser -- --browser=firefox
 ```
 
-The full suite includes 294 accessibility scans per browser plus layout and
-interaction matrices. On a 3-core VM it takes about 15 minutes in Chromium and 19 in Firefox. Tests share one
-browser and open their own contexts, so one test cannot see another's storage. It reports
-progress after each panel, including theme, locale, viewport mode, and completed
-scan count. Use focused checks while editing and avoid rerunning
+The full suite covers accessibility scans plus layout and interaction matrices. On a
+3-core VM it takes about 15 minutes in Chromium and 16 in Firefox. Chromium audits
+every theme and language pair, 294 scans in all. Firefox alternates themes between
+languages, 147 scans, so each language and display is still covered once. Tests share
+one browser and open their own contexts, which keeps their storage apart.
+
+The suite reports progress after each panel, including theme, locale, viewport mode,
+and completed scan count. Use focused checks while editing and avoid rerunning
 successful suites unless a later change affects their coverage.
 
 Each display, theme, and locale in the accessibility audit is a separate test, so

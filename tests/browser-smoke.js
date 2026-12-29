@@ -2210,6 +2210,13 @@ const swipe = async (page, session, point, dx, dy) => {
 		});
 		await page.evaluate(() => new Promise(requestAnimationFrame));
 	}
+	// Hold still before lifting. Chromium drops a tap made while a fling is still coasting.
+	await page.waitForTimeout(100);
+	await session.send('Input.dispatchTouchEvent', {
+		type: 'touchMove',
+		touchPoints: [{ x: point.x + dx + 1, y: point.y + dy + 1 }],
+	});
+	await page.waitForTimeout(20);
 	await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 };
 

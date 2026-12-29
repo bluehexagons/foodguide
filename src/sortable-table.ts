@@ -788,8 +788,10 @@ export const createSortableTableFactory = ({
 				cancelAnimationFrame(scrollFrame);
 				scrollFrame = undefined;
 			}
-			const scrollX = window.scrollX;
-			let scrollY = window.scrollY;
+			// A table in a closed tab has no reading position to keep.
+			const keepScroll = !scrollHighlight && !container.closest('[hidden]');
+			const scrollX = keepScroll ? window.scrollX : 0;
+			let scrollY = keepScroll ? window.scrollY : 0;
 			const focusedOffset =
 				preservePage && body.contains(document.activeElement)
 					? document.activeElement!.getBoundingClientRect().top
@@ -805,7 +807,7 @@ export const createSortableTableFactory = ({
 					scrollY = window.scrollY;
 				}
 			}
-			if (!scrollHighlight) {
+			if (keepScroll) {
 				scrollFrame = requestAnimationFrame(() => {
 					scrollFrame = undefined;
 					window.scrollTo(scrollX, scrollY);

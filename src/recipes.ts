@@ -3055,10 +3055,17 @@ const buildFoodTagsInfo = (f: Food) => {
 	f.roughage && info.push(taggify('roughage'));
 	return info;
 };
-export const updateFoodRecipes = (includedRecipes: Recipe[] | RecipeCollection) => {
+/**
+ * Matches foods to recipes and rebuilds their localized details. In a browser the details
+ * become linked nodes; pass `link: false` to leave them as text and link them later.
+ */
+export const updateFoodRecipes = (
+	includedRecipes: Recipe[] | RecipeCollection,
+	{ link = true }: { link?: boolean } = {},
+) => {
 	for (let i = 0; i < food.length; i++) {
 		const f = food[i];
-		if (f.mode) {
+		if (link && f.mode) {
 			f.modeNode = makeLinkable(`[tag:${f.mode}|img/${modes[f.mode].img}]`);
 		}
 
@@ -3079,6 +3086,7 @@ export const updateFoodRecipes = (includedRecipes: Recipe[] | RecipeCollection) 
 
 		if (!f.uncookable) {
 			f.recipes = [];
+			const tags = numericTags(f);
 
 			includedRecipes.forEach(recipe => {
 				const r = recipe.requirements;
@@ -3086,7 +3094,7 @@ export const updateFoodRecipes = (includedRecipes: Recipe[] | RecipeCollection) 
 				let i = r.length;
 
 				while (i--) {
-					if (r[i].test(null, f.nameObject, numericTags(f))) {
+					if (r[i].test(null, f.nameObject, tags)) {
 						if (!r[i].cancel && !qualifies) {
 							qualifies = true;
 						}
@@ -3119,6 +3127,8 @@ export const updateFoodRecipes = (includedRecipes: Recipe[] | RecipeCollection) 
 			}
 		}
 
-		f.info = makeLinkable(f.info);
+		if (link) {
+			f.info = makeLinkable(f.info);
+		}
 	}
 };

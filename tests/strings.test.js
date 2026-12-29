@@ -1,5 +1,7 @@
 import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const setupDom = () => {
 	const listeners = new Map();
@@ -232,6 +234,30 @@ describe('strings locale behavior', () => {
 		const root = new FakeElement();
 		applyTranslations(root);
 		assert.equal(root.textContent, 'Name');
+	});
+
+	it('looks for every translation attribute the guide uses', async () => {
+		setupDom();
+		const { applyTranslations } = await import('../html/strings.js');
+		let selector;
+		applyTranslations({
+			querySelectorAll(value) {
+				selector = value;
+				return [];
+			},
+		});
+		const root = join(import.meta.dirname, '..');
+		const sources = readdirSync(join(root, 'src'), { withFileTypes: true })
+			.filter(entry => entry.isFile())
+			.map(entry => join(root, 'src', entry.name));
+		const text = [join(root, 'html/index.html'), ...sources]
+			.map(file => readFileSync(file, 'utf8'))
+			.join('');
+		const used = new Set(text.match(/data-i18n(?:-attr-[a-z-]+|-name|-html)?(?=["'=])/g));
+		assert.ok(used.size > 5);
+		for (const name of used) {
+			assert.ok(selector.includes(`[${name}]`), name);
+		}
 	});
 
 	it('icon titles use canonical names even when a translation is unchanged', async () => {

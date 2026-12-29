@@ -91,10 +91,11 @@ export const makeImage = (() => {
 	 * @param {string} url - Image URL
 	 */
 	const queueIcon = (el: HTMLSpanElement, url: string) => {
-		if (manifestLoaded) {
-			applySprite(el, url);
-		} else {
+		if (!manifestLoaded) {
 			pending.push({ el, url });
+		} else if (!el.style.backgroundImage) {
+			// A copy of a finished icon already carries its sprite.
+			applySprite(el, url);
 		}
 	};
 

@@ -141,7 +141,8 @@ and
 ## Adding translations
 
 UI strings live in `src/strings.ts`. Static HTML uses `data-i18n`,
-`data-i18n-html`, and `data-i18n-attr-NAME` attributes. English is the fallback.
+`data-i18n-html`, and `data-i18n-attr-NAME` attributes. `NAME` must be one
+of the `textAttributes` in `src/strings.ts`. English is the fallback.
 For a bundled locale, register its module in `src/locales/index.ts`; its dictionary
 must satisfy `BundledLocaleDict`. Custom locales can provide partial dictionaries:
 

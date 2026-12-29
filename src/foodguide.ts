@@ -9,6 +9,7 @@ import type {
 	FoodCollection,
 	RecipeCollection,
 	Stat,
+	Linkable,
 } from './models.js';
 import type { SortableTable } from './sortable-table.js';
 import type { StringKey } from './strings.js';
@@ -104,7 +105,7 @@ import { createThemeController } from './theme-controller.js';
 import { createIcon, initializeInformationPages } from './ui-icons.js';
 import { createSortableTableFactory } from './sortable-table.js';
 import { recipes, updateFoodRecipes, updateRecipeText } from './recipes.js';
-import { makeImage, makeElement } from './utils.js';
+import { makeImage, makeElement, makeLinkable } from './utils.js';
 import {
 	matchesMode,
 	getActiveMultipliers,
@@ -144,6 +145,28 @@ import './locales/index.js';
 
 	const modeRefreshers: (() => void)[] = [];
 	const localeTables = new Set<SortableTable>();
+	/** Tables in closed tabs, which catch up with a language change when their tab opens. */
+	const staleTables = new Set<SortableTable>();
+	const updateTableLocales = () => {
+		staleTables.clear();
+		for (const table of Array.from(localeTables)) {
+			if (!table.isConnected) {
+				table.dispose();
+			} else if (table.closest('[role=tabpanel][hidden]')) {
+				staleTables.add(table);
+			} else {
+				table.updateLocale();
+			}
+		}
+	};
+	const updateStaleTables = (panel: HTMLElement) => {
+		for (const table of Array.from(staleTables)) {
+			if (panel.contains(table)) {
+				staleTables.delete(table);
+				table.updateLocale();
+			}
+		}
+	};
 	const responsiveTables = new Set<SortableTable>();
 	let tableResizeTimeout: ReturnType<typeof setTimeout> | undefined;
 
@@ -251,8 +274,22 @@ import './locales/index.js';
 			}
 		}
 	});
+	// Most foods never appear in a table, so build their links when a row first needs them.
+	let foodLinks = new Map<string, Linkable>();
+	const linkFoodText = (text: string) => {
+		const linked = foodLinks.get(text) ?? makeLinkable(text);
+		foodLinks.set(text, linked);
+		return linked;
+	};
+	const refreshFoodRecipes = () => {
+		foodLinks = new Map();
+		updateFoodRecipes(
+			recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask)),
+			{ link: false },
+		);
+	};
 	updateRecipeText();
-	updateFoodRecipes(recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask)));
+	refreshFoodRecipes();
 
 	const langPicker = document.querySelector<HTMLSelectElement>('#language-picker');
 	if (langPicker) {
@@ -292,19 +329,11 @@ import './locales/index.js';
 		updateRecipeText();
 		// Rebuild per-food info (tag chips, "dry in N days") so localized
 		// labels appear without changing the active mode/character.
-		updateFoodRecipes(
-			recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask)),
-		);
+		refreshFoodRecipes();
 		if (simulatorLocaleRefresh) {
 			simulatorLocaleRefresh();
 		}
-		for (const tableContainer of Array.from(localeTables)) {
-			if (!tableContainer.isConnected) {
-				tableContainer.dispose();
-			} else if (tableContainer.updateLocale) {
-				tableContainer.updateLocale();
-			}
-		}
+		updateTableLocales();
 	});
 
 	/**
@@ -408,9 +437,7 @@ import './locales/index.js';
 		statMultipliers = modeMultipliers();
 		characterFoodModifiers = getCharacterFoodModifiers(currentCharacter, characters);
 
-		updateFoodRecipes(
-			recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask)),
-		);
+		refreshFoodRecipes();
 
 		if (document.getElementById('statistics')?.hasChildNodes()) {
 			statisticsGrinder?.dispose();
@@ -558,6 +585,8 @@ import './locales/index.js';
 				pushNavigation(guideTab(tabID));
 			}
 			activeTabId = guideTab(tabID);
+			// Refresh while the panel is still closed, so the browser lays it out only once.
+			updateStaleTables(elements[tabID]);
 			const moveFocus =
 				activePage !== elements[tabID] && activePage.contains(document.activeElement);
 			activeTab.className = '';
@@ -721,8 +750,8 @@ import './locales/index.js';
 			formatFoodStat(item, 'hunger'),
 			formatFoodStat(item, 'sanity'),
 			perish,
-			item.info || '',
-			('modeNode' in item && item.modeNode) || '',
+			item.info ? linkFoodText(String(item.info)) : '',
+			item.mode ? linkFoodText(`[tag:${item.mode}|img/${modes[item.mode].img}]`) : '',
 		);
 	};
 
@@ -1366,9 +1395,7 @@ import './locales/index.js';
 				makableButton.after(makableDiv);
 				makableDiv.appendChild(makableFootnote);
 
-				updateFoodRecipes(
-					recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask)),
-				);
+				refreshFoodRecipes();
 
 				// Create pause button upfront
 				const pauseButton = document.createElement('button');

@@ -46,9 +46,10 @@ const compareByMatch = (a: GuideItem, b: GuideItem) => b.match - a.match || comp
 
 const requirementMatchesItem = (requirements: Requirement[], item: Food) => {
 	let failed = true;
+	const tags = numericTags(item);
 
 	for (const requirement of requirements) {
-		const result = requirement.test(null, item.nameObject, numericTags(item));
+		const result = requirement.test(null, item.nameObject, tags);
 		if (requirement.cancel) {
 			if (!result) {
 				return false;

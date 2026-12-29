@@ -926,9 +926,31 @@ export function resolveNote(noteKey?: StringKey, params?: TextParams, fallbackNo
 	return fallbackNote ? noteText(fallbackNote) : '';
 }
 
+/** Attributes that hold readable text, each translated through `data-i18n-attr-<name>`. */
+const textAttributes = [
+	'alt',
+	'aria-description',
+	'aria-label',
+	'aria-placeholder',
+	'aria-roledescription',
+	'aria-valuetext',
+	'label',
+	'placeholder',
+	'title',
+	'value',
+];
+const translatableSelector = [
+	'data-i18n',
+	'data-i18n-name',
+	'data-i18n-html',
+	...textAttributes.map(name => `data-i18n-attr-${name}`),
+]
+	.map(name => `[${name}]`)
+	.join();
+
 /**
- * Walk a DOM subtree and apply translations to elements carrying
- * `data-i18n*` attributes. Safe to call repeatedly.
+ * Find the elements in a DOM subtree carrying `data-i18n*` attributes and
+ * translate them. Safe to call repeatedly.
  * @param {ParentNode} [root=document]
  */
 export function applyTranslations(root?: ParentNode) {
@@ -936,11 +958,10 @@ export function applyTranslations(root?: ParentNode) {
 		return;
 	}
 	const scope = root || document;
-	const nodes = [];
+	const nodes = Array.from(scope.querySelectorAll(translatableSelector));
 	if (scope instanceof Element) {
-		nodes.push(scope);
+		nodes.unshift(scope);
 	}
-	nodes.push(...Array.from(scope.querySelectorAll('*')));
 
 	for (const el of nodes) {
 		if (el.hasAttribute('data-i18n')) {
@@ -956,10 +977,10 @@ export function applyTranslations(root?: ParentNode) {
 		}
 	}
 	for (const el of nodes) {
-		for (const attr of Array.from(el.attributes)) {
-			if (attr.name.startsWith('data-i18n-attr-')) {
-				const target = attr.name.slice('data-i18n-attr-'.length);
-				el.setAttribute(target, translateAttribute(attr.value));
+		for (const name of textAttributes) {
+			const key = el.getAttribute(`data-i18n-attr-${name}`);
+			if (key !== null) {
+				el.setAttribute(name, translateAttribute(key));
 			}
 		}
 	}

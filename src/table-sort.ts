@@ -75,17 +75,29 @@ export function sortByItemName<T extends SortRow>(
 		return;
 	}
 	// Deduplicate name tuples, sort only unique representatives, then stable counting-sort.
-	const keyIds = new Map<string, number>();
+	const simpleKeyIds = new Map<string, number>();
+	const compositeKeyIds = new Map<string, number>();
 	const representatives: { id: number; row: T }[] = [];
 	const rowKeyIds = new Uint32Array(count);
 	for (let i = 0; i < count; i++) {
 		const row = dataset[summaryRows + i];
-		const key = `${row.basename || ''}\0${row.raw ? '1' : '0'}\0${row.name || ''}`;
-		let id = keyIds.get(key);
-		if (id === undefined) {
-			id = representatives.length;
-			keyIds.set(key, id);
-			representatives.push({ id, row });
+		let id: number | undefined;
+		if (!row.basename && !row.raw) {
+			const name = row.name || '';
+			id = simpleKeyIds.get(name);
+			if (id === undefined) {
+				id = representatives.length;
+				simpleKeyIds.set(name, id);
+				representatives.push({ id, row });
+			}
+		} else {
+			const key = `${row.basename || ''}\0${row.raw ? '1' : '0'}\0${row.name || ''}`;
+			id = compositeKeyIds.get(key);
+			if (id === undefined) {
+				id = representatives.length;
+				compositeKeyIds.set(key, id);
+				representatives.push({ id, row });
+			}
 		}
 		rowKeyIds[i] = id;
 	}
@@ -124,6 +136,96 @@ export function sortByItemName<T extends SortRow>(
 	for (let i = 0; i < count; i++) {
 		dataset[summaryRows + i] = sorted[i];
 	}
+}
+
+/**
+ * Stable O(n) rank counting sort for large numeric datasets with bounded distinct values.
+ * Returns false to fall back to comparison sort if distinct values exceed 16,383.
+ */
+function sortNumericByRank<T extends SortRow>(
+	dataset: T[],
+	sortBy: string,
+	summaryRows: number,
+	invert: boolean,
+): boolean {
+	const count = dataset.length - summaryRows;
+	// Reserve ID 0 for NaN so missing/non-numeric rows always sort last with no scatter branch.
+	// Fast-path multiples of 1/32 in [-1024, 1023.96875] without Map float hashing.
+	const fastIds = new Uint16Array(65536);
+	const valIds = new Map<number, number>();
+	const uniqueVals = [NaN];
+	const rowIds = new Uint16Array(count);
+	for (let i = 0; i < count; i++) {
+		const raw = (dataset[summaryRows + i] as Record<string, unknown>)[sortBy];
+		let value = typeof raw === 'number' ? raw : Number(raw);
+		if (value !== value) {
+			rowIds[i] = 0;
+			continue;
+		}
+		const scaled = value * 32;
+		if (scaled >= -32768 && scaled <= 32767 && scaled === (scaled | 0)) {
+			const slot = (scaled + 32768) | 0;
+			let id = fastIds[slot];
+			if (id === 0) {
+				id = uniqueVals.length;
+				if (id >= 16384) {
+					return false;
+				}
+				fastIds[slot] = id;
+				uniqueVals.push(value === 0 ? 0 : value);
+			}
+			rowIds[i] = id;
+		} else {
+			if (value === 0) {
+				value = 0;
+			}
+			let id = valIds.get(value);
+			if (id === undefined) {
+				id = uniqueVals.length;
+				if (id >= 16384) {
+					return false;
+				}
+				valIds.set(value, id);
+				uniqueVals.push(value);
+			}
+			rowIds[i] = id;
+		}
+	}
+	const finiteCount = uniqueVals.length - 1;
+	const order: number[] = [];
+	for (let id = 1; id <= finiteCount; id++) {
+		order.push(id);
+	}
+	order.sort((a, b) => {
+		const left = uniqueVals[a];
+		const right = uniqueVals[b];
+		return left === right ? 0 : left < right ? (invert ? -1 : 1) : invert ? 1 : -1;
+	});
+	const ranks = new Uint16Array(uniqueVals.length);
+	for (let r = 0; r < finiteCount; r++) {
+		ranks[order[r]] = r;
+	}
+	ranks[0] = finiteCount;
+	const numBuckets = finiteCount + 1;
+	const bucketCounts = new Uint32Array(numBuckets);
+	for (let i = 0; i < count; i++) {
+		bucketCounts[ranks[rowIds[i]]]++;
+	}
+	const offsets = new Uint32Array(numBuckets);
+	let total = 0;
+	for (let r = 0; r < numBuckets; r++) {
+		offsets[r] = total;
+		total += bucketCounts[r];
+	}
+	const sorted: T[] = [];
+	sorted.length = count;
+	for (let i = 0; i < count; i++) {
+		sorted[offsets[ranks[rowIds[i]]]++] = dataset[summaryRows + i];
+	}
+	for (let i = 0; i < count; i++) {
+		dataset[summaryRows + i] = sorted[i];
+	}
+	return true;
 }
 
 /** Sort the shared dataset in place, keeping summary rows above the results. */
@@ -175,6 +277,11 @@ export function sortTableRows<T extends SortRow>(
 				dataset[summaryRows + i] = slice[i];
 			}
 		}
+		return;
+	}
+
+	// Large numeric datasets (e.g., analyzer results) have few distinct values; use stable counting sort.
+	if (count >= 256 && sortNumericByRank(dataset, sortBy, summaryRows, invert)) {
 		return;
 	}
 

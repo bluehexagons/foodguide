@@ -168,32 +168,60 @@ export const reconcileGroupViews = <T>(
 	expanded: Set<T>,
 	pages: Map<T, number>,
 	size: number,
+	tracked?: Iterable<T>,
 ) => {
-	const views = new Map(
-		previous
-			.filter(group => expanded.has(group.item) || pages.has(group.item))
-			.map(group => [
-				group.item,
-				{
-					expanded: expanded.has(group.item),
-					page: pages.get(group.item) ?? 0,
-					first: group.items[(pages.get(group.item) ?? 0) * size],
-				},
-			]),
-	);
 	const aliases = new Map<T, T>();
+	const trackedSet = tracked ? new Set(tracked) : undefined;
+	if (
+		previous.length === 0 ||
+		(expanded.size === 0 && pages.size === 0 && (!trackedSet || trackedSet.size === 0))
+	) {
+		expanded.clear();
+		pages.clear();
+		return aliases;
+	}
+	const views = new Map<T, { expanded: boolean; page: number; first: T }>();
+	const trackedKeys = new Set<string>();
+	const anchorOnly = new Set<T>();
+	for (let i = 0; i < previous.length; i++) {
+		const group = previous[i];
+		const isExpanded = expanded.has(group.item);
+		const page = pages.get(group.item);
+		if (isExpanded || page !== undefined) {
+			const pageNum = page ?? 0;
+			views.set(group.item, {
+				expanded: isExpanded,
+				page: pageNum,
+				first: group.items[pageNum * size],
+			});
+			trackedKeys.add(group.key);
+		} else if (trackedSet?.has(group.item)) {
+			anchorOnly.add(group.item);
+			trackedKeys.add(group.key);
+		}
+	}
 	expanded.clear();
 	pages.clear();
-	for (const group of current) {
-		let source: ReturnType<typeof views.get>;
-		for (const item of group.items) {
+	if (views.size === 0 && anchorOnly.size === 0) {
+		return aliases;
+	}
+	for (let g = 0; g < current.length; g++) {
+		const group = current[g];
+		if (!trackedKeys.has(group.key)) {
+			continue;
+		}
+		let source: { expanded: boolean; page: number; first: T } | undefined;
+		const items = group.items;
+		for (let i = 0; i < items.length; i++) {
+			const item = items[i];
 			const view = views.get(item);
-			if (!view) {
-				continue;
-			}
-			aliases.set(item, group.item);
-			if (!source || (!source.expanded && view.expanded)) {
-				source = view;
+			if (view) {
+				aliases.set(item, group.item);
+				if (!source || (!source.expanded && view.expanded)) {
+					source = view;
+				}
+			} else if (anchorOnly.has(item)) {
+				aliases.set(item, group.item);
 			}
 		}
 		if (!source) {
@@ -202,14 +230,11 @@ export const reconcileGroupViews = <T>(
 		if (source.expanded) {
 			expanded.add(group.item);
 		}
-		const position = source.expanded ? group.items.indexOf(source.first) : -1;
+		const position = source.expanded ? items.indexOf(source.first) : -1;
 		pages.set(
 			group.item,
-			pageRange(
-				group.items.length,
-				position >= 0 ? Math.floor(position / size) : source.page,
-				size,
-			).page,
+			pageRange(items.length, position >= 0 ? Math.floor(position / size) : source.page, size)
+				.page,
 		);
 	}
 	return aliases;

@@ -57,7 +57,11 @@ test('console summaries capture context but read live UI result counts and lifec
 
 test('console pages are bounded detached JSON data and optionally apply current UI filters', () => {
 	const inspector = createAnalysisInspector();
-	const rows = Array.from({ length: 125 }, (_, i) => row(i % 2 ? 'stew' : 'meatballs'));
+	const internal = Symbol('internal');
+	const rows = Array.from({ length: 125 }, (_, i) => ({
+		...row(i % 2 ? 'stew' : 'meatballs'),
+		[internal]: i,
+	}));
 	let selected = 'meatballs';
 	inspector.register('statistics', context(), rows, row => row.recipe.key === selected);
 	assert.equal(inspector.rows('statistics').length, 100);
@@ -67,6 +71,7 @@ test('console pages are bounded detached JSON data and optionally apply current 
 		['stew', 'meatballs'],
 	);
 	assert.equal('tags' in page[0], false);
+	assert.equal(Object.getOwnPropertySymbols(page[0]).length, 0);
 	assert.deepEqual(JSON.parse(JSON.stringify(page)), page);
 	page[0].ingredients[0] = 'changed';
 	page[0].health = 999;

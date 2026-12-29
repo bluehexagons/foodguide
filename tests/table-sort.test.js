@@ -144,3 +144,57 @@ test('the name comparator orders actual food variants consistently in both direc
 		}
 	}
 });
+
+test('large numeric and name counting sorts match reference ordering and preserve ties', () => {
+	const summary = { name: 'Sum:Total', health: 9999, seq: -1 };
+	const values = [
+		NaN,
+		undefined,
+		-0,
+		0,
+		Infinity,
+		-Infinity,
+		'10',
+		10,
+		-5.5,
+		12.375,
+		null,
+		'bad',
+	];
+	const base = Array.from({ length: 400 }, (_, seq) => ({
+		name: seq % 3 === 0 ? 'Pierogi' : seq % 3 === 1 ? 'Meatballs' : 'Taffy',
+		health: values[seq % values.length],
+		seq,
+	}));
+	for (const invert of [false, true]) {
+		const actual = [summary, ...base];
+		const expected = [summary, ...base];
+		sortTableRows(actual, 'health', { summaryRows: 1, invert });
+		const dir = invert ? -1 : 1;
+		const sorted = expected.slice(1).sort((a, b) => {
+			const l = typeof a.health === 'number' ? a.health : Number(a.health);
+			const r = typeof b.health === 'number' ? b.health : Number(b.health);
+			if (l !== l) {
+				return r !== r ? 0 : 1;
+			}
+			if (r !== r) {
+				return -1;
+			}
+			return l === r ? 0 : dir * (r - l);
+		});
+		assert.deepEqual(actual, [summary, ...sorted]);
+	}
+	// Verify large name sort mixing simple and varianted rows.
+	const raw = { name: 'Berries', seq: 1000 };
+	const cooked = { name: 'Roasted Berries', basename: 'Berries', raw, seq: 1001 };
+	const mixed = [summary, cooked, ...base, raw];
+	sortTableRows(mixed, 'name', { summaryRows: 1 });
+	assert.equal(mixed[0], summary);
+	assert.equal(mixed[1], raw);
+	assert.equal(mixed[2], cooked);
+	const meatballsSeqs = mixed.filter(r => r.name === 'Meatballs').map(r => r.seq);
+	assert.deepEqual(
+		meatballsSeqs,
+		[...meatballsSeqs].sort((a, b) => a - b),
+	);
+});

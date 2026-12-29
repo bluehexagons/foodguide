@@ -108,12 +108,16 @@ export function createAnalysisInspector() {
 				if (filtered && skipped++ < offset) {
 					continue;
 				}
-				const { recipe, ingredients, tags: _tags, ...stats } = row;
-				page.push({
-					...stats,
-					recipe: recipe.key,
-					ingredients: ingredients.map(item => item.key),
-				});
+				// Copy only string-keyed properties so internal filter symbols stay hidden.
+				const entry: Record<string, unknown> = {};
+				for (const key of Object.keys(row)) {
+					if (key !== 'recipe' && key !== 'ingredients' && key !== 'tags') {
+						entry[key] = (row as unknown as Record<string, unknown>)[key];
+					}
+				}
+				entry.recipe = row.recipe.key;
+				entry.ingredients = row.ingredients.map(item => item.key);
+				page.push(entry as unknown as ConsoleRow);
 				if (page.length >= limit) {
 					break;
 				}

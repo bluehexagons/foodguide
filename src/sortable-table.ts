@@ -298,6 +298,7 @@ export const createSortableTableFactory = ({
 		};
 		let sorting = defaultSort;
 		let invertSort = false;
+		let sortedLength = -1;
 		let rows: number;
 		const headerKeys = Object.keys(headers);
 		const nameColumn = headerKeys.findIndex(header => labelFromHeader(header) === 'Name');
@@ -395,6 +396,7 @@ export const createSortableTableFactory = ({
 			}
 			invertSort = sorting === sortKey ? !invertSort : false;
 			sorting = sortKey;
+			sortedLength = -1;
 			expandedGroups.clear();
 			combinationPages.clear();
 			renderTable();
@@ -533,6 +535,7 @@ export const createSortableTableFactory = ({
 			refreshSnapshot = true,
 			preservePage = false,
 			reuseRows = false,
+			resort = refreshSnapshot,
 		) => {
 			if (disposed) {
 				return;
@@ -544,10 +547,32 @@ export const createSortableTableFactory = ({
 				cancelAnimationFrame(scrollFrame);
 				scrollFrame = undefined;
 			}
+			const focusedControl =
+				(document.activeElement instanceof HTMLAnchorElement ||
+					document.activeElement instanceof HTMLButtonElement ||
+					document.activeElement instanceof HTMLInputElement) &&
+				body.contains(document.activeElement)
+					? document.activeElement
+					: undefined;
+			const focusedLink = focusedControl?.dataset.link;
+			const focusedAction = focusedControl?.dataset.tableAction;
+			const focusedRow = focusedControl?.closest('tr');
+			const groupAction =
+				focusedAction === 'expand-group' || focusedAction?.startsWith('page-');
+			const originalItem = focusedRow
+				? (groupAction ? rowGroups : rowItems).get(focusedRow)
+				: undefined;
 			let aliases = new Map<T, T>();
 			caption.textContent = translate(captionKey);
 			if (refreshSnapshot) {
-				sortTableRows(dataset, sorting, { summaryRows, invert: invertSort, numericValue });
+				if (resort || sortedLength !== dataset.length) {
+					sortTableRows(dataset, sorting, {
+						summaryRows,
+						invert: invertSort,
+						numericValue,
+					});
+					sortedLength = dataset.length;
+				}
 				if (groupRows) {
 					const previous = groupedSnapshot;
 					// Keep an untouched first page at the beginning of the final ranking.
@@ -558,6 +583,13 @@ export const createSortableTableFactory = ({
 							: previous
 									.slice(0, groupPageSize)
 									.find(group => expandedGroups.has(group.item))?.item;
+					const tracked: T[] = [];
+					if (preservePage && firstVisible) {
+						tracked.push(firstVisible);
+					}
+					if (groupAction && originalItem) {
+						tracked.push(originalItem);
+					}
 					groupedSnapshot = groupConsecutiveRows(dataset, groupRows.key, filterCallback);
 					aliases = reconcileGroupViews(
 						previous,
@@ -565,6 +597,7 @@ export const createSortableTableFactory = ({
 						expandedGroups,
 						combinationPages,
 						combinationPageSize,
+						tracked.length > 0 ? tracked : undefined,
 					);
 					matchingRows = groupedSnapshot.reduce(
 						(sum, group) => sum + group.items.length,
@@ -603,21 +636,6 @@ export const createSortableTableFactory = ({
 					th.removeAttribute('aria-sort');
 				}
 			}
-			const focusedControl =
-				(document.activeElement instanceof HTMLAnchorElement ||
-					document.activeElement instanceof HTMLButtonElement ||
-					document.activeElement instanceof HTMLInputElement) &&
-				body.contains(document.activeElement)
-					? document.activeElement
-					: undefined;
-			const focusedLink = focusedControl?.dataset.link;
-			const focusedAction = focusedControl?.dataset.tableAction;
-			const focusedRow = focusedControl?.closest('tr');
-			const groupAction =
-				focusedAction === 'expand-group' || focusedAction?.startsWith('page-');
-			const originalItem = focusedRow
-				? (groupAction ? rowGroups : rowItems).get(focusedRow)
-				: undefined;
 			const focusedItem =
 				originalItem && groupAction
 					? (aliases.get(originalItem) ?? originalItem)
@@ -685,7 +703,11 @@ export const createSortableTableFactory = ({
 							combinationPages.get(group.item) ?? 0,
 							combinationPageSize,
 						);
-						combinationPages.set(group.item, range.page);
+						if (expanded || range.page > 0) {
+							combinationPages.set(group.item, range.page);
+						} else {
+							combinationPages.delete(group.item);
+						}
 						const items = expanded
 							? group.items.slice(range.start, range.end)
 							: [group.item];
@@ -899,6 +921,7 @@ export const createSortableTableFactory = ({
 			refreshSnapshot = true,
 			preservePage = false,
 			reuseRows = false,
+			resort = refreshSnapshot,
 		) => {
 			if (disposed) {
 				return;
@@ -915,7 +938,7 @@ export const createSortableTableFactory = ({
 				preservePage && body.contains(document.activeElement)
 					? document.activeElement!.getBoundingClientRect().top
 					: undefined;
-			renderTable(scrollHighlight, refreshSnapshot, preservePage, reuseRows);
+			renderTable(scrollHighlight, refreshSnapshot, preservePage, reuseRows, resort);
 			if (focusedOffset !== undefined) {
 				const focused = document.activeElement;
 				if (focused && body.contains(focused)) {
@@ -955,7 +978,7 @@ export const createSortableTableFactory = ({
 			}
 			appendGroupPagers();
 			container.update = update;
-			container.updateFilter = () => update(false, false, false, true);
+			container.updateFilter = () => update(false, Boolean(groupRows), false, true, false);
 			container.updateLocale = () => update(false, false);
 			container.setMaxRows = setMaxRows;
 			localeTables.add(container);
@@ -1032,7 +1055,7 @@ export const createSortableTableFactory = ({
 		container.appendChild(wrapper);
 		appendGroupPagers();
 		container.update = scrollHighlight => update(scrollHighlight);
-		container.updateFilter = () => update(false, false, false, true);
+		container.updateFilter = () => update(false, Boolean(groupRows), false, true, false);
 		container.updateLocale = () => {
 			update(false, false);
 			updateLabels();

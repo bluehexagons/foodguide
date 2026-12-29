@@ -103,3 +103,16 @@ test('refresh keeps separate runs separate, prefers expanded state on merging, a
 	assert.deepEqual([...expanded], [first]);
 	assert.deepEqual([...pages], [[first, 0]]);
 });
+
+test('refresh tracks collapsed anchor aliases without expanding or storing zero pages', () => {
+	const first = { recipe: 'stew', index: 1 };
+	const incoming = { recipe: 'stew', index: 0 };
+	const previous = groupConsecutiveRows([first], item => item.recipe);
+	const current = groupConsecutiveRows([incoming, first], item => item.recipe);
+	const expanded = new Set();
+	const pages = new Map();
+	const aliases = reconcileGroupViews(previous, current, expanded, pages, 25, [first]);
+	assert.equal(aliases.get(first), incoming);
+	assert.equal(expanded.size, 0);
+	assert.equal(pages.size, 0);
+});

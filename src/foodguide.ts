@@ -26,7 +26,15 @@ import {
 } from './navigation.js';
 import { createFoodSelectionResolver, getSavedFood } from './food-selection.js';
 import { createAnalysisInspector, type GuideConsole } from './console-api.js';
-import { createAnalysisFilters } from './analysis-filters.js';
+import {
+	createAnalysisFilters,
+	FILTER_M0,
+	FILTER_M1,
+	FILTER_M2,
+	FILTER_M3,
+	FILTER_RECIPE,
+	type FilterTaggedRow,
+} from './analysis-filters.js';
 import { formatSignedValue, formatStatGain, percentageGain } from './number-format.js';
 import { getCollectionItem } from './collection.js';
 import { bindActivation } from './activation.js';
@@ -1165,34 +1173,10 @@ import './locales/index.js';
 				const seenRecipes = new Set<string>();
 				const recipeStats = new Map<
 					Recipe,
-					{ health: number; hunger: number; sanity: number }
+					{ health: number; hunger: number; sanity: number; index: number }
 				>();
 				const recipeControls = new Map<string, HTMLButtonElement>();
 				const ingredientControls = new Map<string, HTMLButtonElement>();
-				const filters = createAnalysisFilters({
-					excludedIngredients: excludeDefault
-						? availableIngredients
-								.filter(item => item.defaultExclude)
-								.map(item => item.key)
-						: [],
-					excludedRecipes: excludeDefault
-						? recipes.filter(item => item.defaultExclude).map(item => item.id)
-						: [],
-				});
-				const made: AnalysisRow[] = [];
-
-				const deleteButton = document.createElement('button');
-				deleteButton.appendChild(document.createTextNode(t('clearResults')));
-				deleteButton.className = 'deleteButton';
-				deleteButton.addEventListener('click', () => clearResults());
-
-				const updateRecipeFilters = () => {
-					for (const [id, button] of recipeControls) {
-						recipeFilterControls.update(button, filters.recipeState(id));
-					}
-					makableTable.update();
-				};
-
 				const tryPush = (ingredient: Food) => {
 					if (!ingredient.uncookable && !ingredient.skip && !idealSet.has(ingredient)) {
 						idealSet.add(ingredient);
@@ -1226,6 +1210,68 @@ import './locales/index.js';
 						tryPush(wet);
 					}
 				}
+
+				const modeRecipes = Array.from(recipes).filter(testmode);
+				const recipeIndexByObj = new Map<Recipe, number>();
+				for (let i = 0; i < modeRecipes.length; i++) {
+					recipeIndexByObj.set(modeRecipes[i], i);
+				}
+				const useBitmasks = idealIngredients.length <= 120;
+				const foodIndexByObj = new Map<Food, number>();
+				const foodBitM0 = new Int32Array(idealIngredients.length);
+				const foodBitM1 = new Int32Array(idealIngredients.length);
+				const foodBitM2 = new Int32Array(idealIngredients.length);
+				const foodBitM3 = new Int32Array(idealIngredients.length);
+				for (let i = 0; i < idealIngredients.length; i++) {
+					foodIndexByObj.set(idealIngredients[i], i);
+					if (i < 30) {
+						foodBitM0[i] = 1 << i;
+					} else if (i < 60) {
+						foodBitM1[i] = 1 << (i - 30);
+					} else if (i < 90) {
+						foodBitM2[i] = 1 << (i - 60);
+					} else if (i < 120) {
+						foodBitM3[i] = 1 << (i - 90);
+					}
+				}
+				let lastF1: Food | undefined;
+				let lastF2: Food | undefined;
+				let lastF3: Food | undefined;
+				let lastF0: Food | undefined;
+				let lastF0Idx = 0;
+				let cursor0 = 0;
+				let tripleM0 = 0;
+				let tripleM1 = 0;
+				let tripleM2 = 0;
+				let tripleM3 = 0;
+
+				const filters = createAnalysisFilters({
+					excludedIngredients: excludeDefault
+						? availableIngredients
+								.filter(item => item.defaultExclude)
+								.map(item => item.key)
+						: [],
+					excludedRecipes: excludeDefault
+						? recipes.filter(item => item.defaultExclude).map(item => item.id)
+						: [],
+					ingredientKeys: useBitmasks
+						? idealIngredients.map(item => item.key)
+						: undefined,
+					recipeIds: useBitmasks ? modeRecipes.map(item => item.id) : undefined,
+				});
+				const made: AnalysisRow[] = [];
+
+				const deleteButton = document.createElement('button');
+				deleteButton.appendChild(document.createTextNode(t('clearResults')));
+				deleteButton.className = 'deleteButton';
+				deleteButton.addEventListener('click', () => clearResults());
+
+				const updateRecipeFilters = () => {
+					for (const [id, button] of recipeControls) {
+						recipeFilterControls.update(button, filters.recipeState(id));
+					}
+					makableTable.updateFilter();
+				};
 
 				const inspection = analysisInspector.register(
 					ingredients ? 'discovery' : 'statistics',
@@ -1475,7 +1521,7 @@ import './locales/index.js';
 					const button = ingredientFilterControls.add(img, item, reverse => {
 						filters.cycleIngredient(item.key, reverse);
 						ingredientFilterControls.update(button, filters.ingredientState(item.key));
-						makableTable.update();
+						makableTable.updateFilter();
 						analysisStatus.textContent = `${button.getAttribute('aria-label')} ${resultCount.textContent}`;
 					});
 					ingredientFilterControls.update(button, filters.ingredientState(item.key));
@@ -1554,32 +1600,93 @@ import './locales/index.js';
 								health: (mods.health ?? recipe.health ?? 0) * recipeMultiplier,
 								hunger: (mods.hunger ?? recipe.hunger ?? 0) * recipeMultiplier,
 								sanity: (mods.sanity ?? recipe.sanity ?? 0) * recipeMultiplier,
+								index: recipeIndexByObj.get(recipe) ?? -1,
 							};
 							recipeStats.set(recipe, stats);
 						}
-						const { health, hunger, sanity } = stats;
+						const { health, hunger, sanity, index: recipeIndex } = stats;
 						const { health: ihealth, hunger: ihunger, sanity: isanity } = data.tags;
-						const row: AnalysisRow = {
-							recipe,
-							ingredients: data.ingredients,
-							tags: data.tags,
-							multiple: data.multiple,
-							name: recipe.name,
-							health,
-							hunger,
-							ihealth,
-							ihunger,
-							isanity,
-							healthpls: health - ihealth,
-							hungerpls: hunger - ihunger,
-							sanitypls: sanity - isanity,
-							healthpct: percentageGain(ihealth, health),
-							hungerpct: percentageGain(ihunger, hunger),
-							sanitypct: percentageGain(isanity, sanity),
-							sanity,
-							perish: recipe.perish,
-						};
-						made.push(row);
+						if (useBitmasks && recipeIndex >= 0) {
+							const ing = data.ingredients;
+							const f0 = ing[0];
+							const f1 = ing[1];
+							const f2 = ing[2];
+							const f3 = ing[3];
+							if (f1 !== lastF1 || f2 !== lastF2 || f3 !== lastF3) {
+								const i1 = foodIndexByObj.get(f1)!;
+								const i2 = foodIndexByObj.get(f2)!;
+								const i3 = foodIndexByObj.get(f3)!;
+								tripleM0 = foodBitM0[i1] | foodBitM0[i2] | foodBitM0[i3];
+								tripleM1 = foodBitM1[i1] | foodBitM1[i2] | foodBitM1[i3];
+								tripleM2 = foodBitM2[i1] | foodBitM2[i2] | foodBitM2[i3];
+								tripleM3 = foodBitM3[i1] | foodBitM3[i2] | foodBitM3[i3];
+								lastF1 = f1;
+								lastF2 = f2;
+								lastF3 = f3;
+								cursor0 = i1;
+							}
+							let i0: number;
+							if (f0 === lastF0) {
+								i0 = lastF0Idx;
+							} else if (idealIngredients[cursor0] === f0) {
+								i0 = cursor0++;
+								lastF0 = f0;
+								lastF0Idx = i0;
+							} else {
+								i0 = foodIndexByObj.get(f0)!;
+								cursor0 = i0 + 1;
+								lastF0 = f0;
+								lastF0Idx = i0;
+							}
+							const row: AnalysisRow & FilterTaggedRow = {
+								recipe,
+								ingredients: ing,
+								tags: data.tags,
+								multiple: data.multiple,
+								name: recipe.name,
+								health,
+								hunger,
+								ihealth,
+								ihunger,
+								isanity,
+								healthpls: health - ihealth,
+								hungerpls: hunger - ihunger,
+								sanitypls: sanity - isanity,
+								healthpct: percentageGain(ihealth, health),
+								hungerpct: percentageGain(ihunger, hunger),
+								sanitypct: percentageGain(isanity, sanity),
+								sanity,
+								perish: recipe.perish,
+								[FILTER_M0]: tripleM0 | foodBitM0[i0],
+								[FILTER_M1]: tripleM1 | foodBitM1[i0],
+								[FILTER_M2]: tripleM2 | foodBitM2[i0],
+								[FILTER_M3]: tripleM3 | foodBitM3[i0],
+								[FILTER_RECIPE]: recipeIndex,
+							};
+							made.push(row);
+						} else {
+							const row: AnalysisRow = {
+								recipe,
+								ingredients: data.ingredients,
+								tags: data.tags,
+								multiple: data.multiple,
+								name: recipe.name,
+								health,
+								hunger,
+								ihealth,
+								ihunger,
+								isanity,
+								healthpls: health - ihealth,
+								hungerpls: hunger - ihunger,
+								sanitypls: sanity - isanity,
+								healthpct: percentageGain(ihealth, health),
+								hungerpct: percentageGain(ihunger, hunger),
+								sanitypct: percentageGain(isanity, sanity),
+								sanity,
+								perish: recipe.perish,
+							};
+							made.push(row);
+						}
 					},
 					currentProgress => {
 						progress = currentProgress;

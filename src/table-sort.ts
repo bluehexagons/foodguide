@@ -53,6 +53,79 @@ export function compareItemNames(a: SortRow, b: SortRow): number {
 			: compareLocalizedNames(leftName, rightName);
 }
 
+/** Sort rows in place by localized item name, preserving summary rows and tie order. */
+export function sortByItemName<T extends SortRow>(
+	dataset: T[],
+	{ summaryRows = 0, invert = false }: { summaryRows?: number; invert?: boolean } = {},
+): void {
+	const count = dataset.length - summaryRows;
+	if (count <= 1) {
+		return;
+	}
+	// Small collections have mostly unique names; sort directly without rank-table overhead.
+	if (count < 256) {
+		const direction = invert ? -1 : 1;
+		const slice = summaryRows > 0 ? dataset.slice(summaryRows) : dataset;
+		slice.sort((a, b) => direction * compareItemNames(a, b));
+		if (summaryRows > 0) {
+			for (let i = 0; i < slice.length; i++) {
+				dataset[summaryRows + i] = slice[i];
+			}
+		}
+		return;
+	}
+	// Deduplicate name tuples, sort only unique representatives, then stable counting-sort.
+	const keyIds = new Map<string, number>();
+	const representatives: { id: number; row: T }[] = [];
+	const rowKeyIds = new Uint32Array(count);
+	for (let i = 0; i < count; i++) {
+		const row = dataset[summaryRows + i];
+		const key = `${row.basename || ''}\0${row.raw ? '1' : '0'}\0${row.name || ''}`;
+		let id = keyIds.get(key);
+		if (id === undefined) {
+			id = representatives.length;
+			keyIds.set(key, id);
+			representatives.push({ id, row });
+		}
+		rowKeyIds[i] = id;
+	}
+	representatives.sort((a, b) => compareItemNames(a.row, b.row));
+	// Assign identical ranks to entries that compare equal so ties preserve input order.
+	const ranks = new Uint32Array(representatives.length);
+	let maxRank = 0;
+	ranks[representatives[0].id] = 0;
+	for (let i = 1; i < representatives.length; i++) {
+		if (compareItemNames(representatives[i - 1].row, representatives[i].row) !== 0) {
+			maxRank++;
+		}
+		ranks[representatives[i].id] = maxRank;
+	}
+	if (invert) {
+		for (let i = 0; i < ranks.length; i++) {
+			ranks[i] = maxRank - ranks[i];
+		}
+	}
+	const bucketCounts = new Uint32Array(maxRank + 1);
+	for (let i = 0; i < count; i++) {
+		bucketCounts[ranks[rowKeyIds[i]]]++;
+	}
+	const offsets = new Uint32Array(maxRank + 1);
+	let total = 0;
+	for (let r = 0; r <= maxRank; r++) {
+		offsets[r] = total;
+		total += bucketCounts[r];
+	}
+	const sorted: T[] = [];
+	sorted.length = count;
+	for (let i = 0; i < count; i++) {
+		const rank = ranks[rowKeyIds[i]];
+		sorted[offsets[rank]++] = dataset[summaryRows + i];
+	}
+	for (let i = 0; i < count; i++) {
+		dataset[summaryRows + i] = sorted[i];
+	}
+}
+
 /** Sort the shared dataset in place, keeping summary rows above the results. */
 export function sortTableRows<T extends SortRow>(
 	dataset: T[],
@@ -72,56 +145,7 @@ export function sortTableRows<T extends SortRow>(
 		return;
 	}
 	if (sortBy === 'name') {
-		// Deduplicate name tuples, sort only unique representatives, then stable counting-sort.
-		const keyIds = new Map<string, number>();
-		const representatives: { id: number; row: T }[] = [];
-		const rowKeyIds = new Uint32Array(count);
-		for (let i = 0; i < count; i++) {
-			const row = dataset[summaryRows + i];
-			const key = `${row.basename || ''}\0${row.raw ? '1' : '0'}\0${row.name || ''}`;
-			let id = keyIds.get(key);
-			if (id === undefined) {
-				id = representatives.length;
-				keyIds.set(key, id);
-				representatives.push({ id, row });
-			}
-			rowKeyIds[i] = id;
-		}
-		representatives.sort((a, b) => compareItemNames(a.row, b.row));
-		// Assign identical ranks to entries that compare equal so ties preserve input order.
-		const ranks = new Uint32Array(representatives.length);
-		let maxRank = 0;
-		ranks[representatives[0].id] = 0;
-		for (let i = 1; i < representatives.length; i++) {
-			if (compareItemNames(representatives[i - 1].row, representatives[i].row) !== 0) {
-				maxRank++;
-			}
-			ranks[representatives[i].id] = maxRank;
-		}
-		if (invert) {
-			for (let i = 0; i < ranks.length; i++) {
-				ranks[i] = maxRank - ranks[i];
-			}
-		}
-		const bucketCounts = new Uint32Array(maxRank + 1);
-		for (let i = 0; i < count; i++) {
-			bucketCounts[ranks[rowKeyIds[i]]]++;
-		}
-		const offsets = new Uint32Array(maxRank + 1);
-		let total = 0;
-		for (let r = 0; r <= maxRank; r++) {
-			offsets[r] = total;
-			total += bucketCounts[r];
-		}
-		const sorted: T[] = [];
-		sorted.length = count;
-		for (let i = 0; i < count; i++) {
-			const rank = ranks[rowKeyIds[i]];
-			sorted[offsets[rank]++] = dataset[summaryRows + i];
-		}
-		for (let i = 0; i < count; i++) {
-			dataset[summaryRows + i] = sorted[i];
-		}
+		sortByItemName(dataset, { summaryRows, invert });
 		return;
 	}
 

@@ -94,6 +94,33 @@ const namedRequirements = (requirement: Requirement): Requirement[][] => {
 	return requirement.name && !requirement.cancel ? [[requirement]] : [];
 };
 
+const recipeNamedGroupsCache = new WeakMap<Recipe, string[][]>();
+
+/** Resolve the exact ingredient IDs that satisfy a positive named requirement group. */
+const extractGroupIds = (group: Requirement[]): string[] => {
+	const ids: string[] = [];
+	for (const req of group) {
+		if (!req.name) {
+			continue;
+		}
+		for (const candidate of [req.name, `${req.name}_cooked`, `${req.name}_dried`]) {
+			if (!ids.includes(candidate) && req.test(null, { [candidate]: 1 }, {})) {
+				ids.push(candidate);
+			}
+		}
+	}
+	return ids;
+};
+
+const getRecipeNamedGroups = (recipe: Recipe): string[][] => {
+	let cached = recipeNamedGroupsCache.get(recipe);
+	if (!cached) {
+		cached = recipe.requirements.flatMap(namedRequirements).map(extractGroupIds);
+		recipeNamedGroupsCache.set(recipe, cached);
+	}
+	return cached;
+};
+
 /** Narrow picker results without changing order, selection, food data, or recipes. */
 export function filterCookingIngredients<T extends GuideItem>(
 	items: T[],
@@ -115,10 +142,36 @@ export function filterCookingIngredients<T extends GuideItem>(
 	}
 	const available = (item: GuideItem) =>
 		!item.uncookable && matchesMode(item.modeMask, modeMask, item.charMask, charMask);
-	const availableById = new Map(ingredients.filter(available).map(item => [item.id, item]));
-	const requirements = recipes
-		.filter(recipe => available(recipe) && !recipe.trash && recipe.foodtype !== 'roughage')
-		.flatMap(recipe => recipe.requirements.flatMap(namedRequirements));
+	const availableById = new Map<string, Food>();
+	for (let i = 0; i < ingredients.length; i++) {
+		const item = ingredients[i];
+		if (available(item)) {
+			availableById.set(item.id, item);
+		}
+	}
+	// Index each positive named-requirement group by the ingredient IDs that satisfy it.
+	const groupsByItemId = new Map<string, number[]>();
+	let groupIndex = 0;
+	for (let r = 0; r < recipes.length; r++) {
+		const recipe = recipes[r];
+		if (!available(recipe) || recipe.trash || recipe.foodtype === 'roughage') {
+			continue;
+		}
+		const groups = getRecipeNamedGroups(recipe);
+		for (let g = 0; g < groups.length; g++) {
+			const ids = groups[g];
+			for (let k = 0; k < ids.length; k++) {
+				const id = ids[k];
+				let list = groupsByItemId.get(id);
+				if (!list) {
+					list = [];
+					groupsByItemId.set(id, list);
+				}
+				list.push(groupIndex);
+			}
+			groupIndex++;
+		}
+	}
 	const replacementFor = (id: string) => {
 		const replacement = Object.hasOwn(cookingIngredientReplacements, id)
 			? cookingIngredientReplacements[id]
@@ -130,23 +183,23 @@ export function filterCookingIngredients<T extends GuideItem>(
 			return false;
 		}
 		const base = item.rackdried ? item.wet : item.cooked ? item.raw : undefined;
-		const named = requirements.filter(group =>
-			group.some(requirement => requirement.test(null, item.nameObject, {})),
-		);
+		const named = groupsByItemId.get(item.id);
 		if (uncommon.has(item.id) || (base && uncommon.has(base.id))) {
-			if (preference === 'everyday' || named.length === 0) {
+			if (preference === 'everyday' || !named || named.length === 0) {
 				return false;
 			}
 		}
 		const preferredBase = base && (replacementFor(base.id) ?? base);
 		if (preferredBase && available(preferredBase) && preferredBase.id !== item.id) {
+			if (!named || named.length === 0) {
+				return false;
+			}
+			const baseGroups = groupsByItemId.get(preferredBase.id);
+			if (!baseGroups || baseGroups.length === 0) {
+				return true;
+			}
 			// Keep a prepared form only when a recipe needs it specifically.
-			return named.some(
-				group =>
-					!group.some(requirement =>
-						requirement.test(null, preferredBase.nameObject, {}),
-					),
-			);
+			return named.some(group => !baseGroups.includes(group));
 		}
 		return true;
 	});

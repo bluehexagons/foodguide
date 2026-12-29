@@ -811,6 +811,7 @@ export function t(key: StringKey, params?: TextParams) {
 	return value;
 }
 
+let russianPluralRules: Intl.PluralRules | undefined;
 export function durationUnit(kind: string, count: number) {
 	if (kind === 'day') {
 		if (activeLocale === 'zh') {
@@ -823,7 +824,8 @@ export function durationUnit(kind: string, count: number) {
 			return count === 1 ? 'dia' : 'dias';
 		}
 		if (activeLocale === 'ru') {
-			const form = new Intl.PluralRules('ru').select(count);
+			russianPluralRules ??= new Intl.PluralRules('ru');
+			const form = russianPluralRules.select(count);
 			return form === 'one' ? 'день' : form === 'many' ? 'дней' : 'дня';
 		}
 		return count === 1 ? 'day' : 'days';

@@ -6,10 +6,12 @@ import {
 	calculateModeMask,
 	getActiveMultipliers,
 	getCharacterFoodModifiers,
+	matchesMode,
 } from './mode-utils.js';
-import type { Food, Recipe } from './models.js';
+import type { Food, IngredientNames, IngredientTags, Recipe } from './models.js';
 import type { CookbookDish } from './personal-data.js';
-import { createRecipeCalculator, winningRecipes } from './recipe-calculator.js';
+import { recipes } from './recipes.js';
+import { accumulateIngredients } from './utils.js';
 
 export interface CookbookPreview {
 	ingredients: Food[];
@@ -37,25 +39,49 @@ export function previewCookbookDish(
 		selection.dlc,
 		characters,
 	);
-	const ingredients = dish.ingredients
-		.map(id => resolveIngredient(id, mode, character))
-		.filter((item): item is Food => !!item && !item.uncookable);
+	const ingredients: Food[] = [];
+	for (let i = 0; i < dish.ingredients.length; i++) {
+		const item = resolveIngredient(dish.ingredients[i], mode, character);
+		if (item && !item.uncookable) {
+			ingredients.push(item);
+		}
+	}
 	if (ingredients.length !== 4) {
 		return { ingredients, recipes: [] };
 	}
-	const calculator = createRecipeCalculator({
-		getModeMask: () => mode,
-		getCharMask: () => character,
-		getStatMultipliers: () =>
-			getActiveMultipliers(
-				selection.version,
-				selection.dlc,
-				selection.character,
-				characters,
-				defaultStatMultipliers,
-			),
-		getItemModifiers: () =>
-			getCharacterFoodModifiers(selection.character, characters).modifyItem,
-	});
-	return { ingredients, recipes: winningRecipes(calculator.getRecipes(ingredients)) };
+	const names: IngredientNames = {};
+	const tags: IngredientTags = {};
+	accumulateIngredients(
+		ingredients,
+		names,
+		tags,
+		getActiveMultipliers(
+			selection.version,
+			selection.dlc,
+			selection.character,
+			characters,
+			defaultStatMultipliers,
+		),
+		{
+			modifyItem: getCharacterFoodModifiers(selection.character, characters).modifyItem,
+			modeMask: mode,
+		},
+	);
+	let highest = Number.NEGATIVE_INFINITY;
+	const winners: Recipe[] = [];
+	for (let i = 0; i < recipes.length; i++) {
+		const recipe = recipes[i];
+		if (
+			recipe.priority >= highest &&
+			matchesMode(recipe.modeMask, mode, recipe.charMask, character) &&
+			recipe.test(null, names, tags)
+		) {
+			if (recipe.priority > highest) {
+				highest = recipe.priority;
+				winners.length = 0;
+			}
+			winners.push(recipe);
+		}
+	}
+	return { ingredients, recipes: winners };
 }

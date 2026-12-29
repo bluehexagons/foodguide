@@ -2968,20 +2968,19 @@ const temperatureNote = ({ temperature, temperatureduration }: Food | Recipe) =>
 			})
 		: '';
 
-export const updateRecipeText = () => {
+export const updateRecipeText = ({ link = true }: { link?: boolean } = {}) => {
 	for (let i = 0; i < recipes.length; i++) {
 		const recipe = recipes[i];
 
 		if (recipe.requirements) {
-			const requirements = recipe.requirements.slice();
-
-			if (recipe.mode) {
+			if (link && recipe.mode) {
 				recipe.modeNode = makeLinkable(
 					`[tag:${recipe.mode}|img/${modes[recipe.mode].img}]`,
 				);
 			}
 
-			recipe.requires = makeLinkable(requirements.join('; '));
+			const requiresText = recipe.requirements.join('; ');
+			recipe.requires = link ? makeLinkable(requiresText) : requiresText;
 		}
 
 		const notes = [];
@@ -3057,11 +3056,12 @@ const buildFoodTagsInfo = (f: Food) => {
 };
 /**
  * Matches foods to recipes and rebuilds their localized details. In a browser the details
- * become linked nodes; pass `link: false` to leave them as text and link them later.
+ * become linked nodes; pass `link: false` to leave them as text and link them later, and
+ * `matchRecipes: false` on locale-only refreshes where food-to-recipe matches are unchanged.
  */
 export const updateFoodRecipes = (
 	includedRecipes: Recipe[] | RecipeCollection,
-	{ link = true }: { link?: boolean } = {},
+	{ link = true, matchRecipes = true }: { link?: boolean; matchRecipes?: boolean } = {},
 ) => {
 	for (let i = 0; i < food.length; i++) {
 		const f = food[i];
@@ -3085,30 +3085,32 @@ export const updateFoodRecipes = (
 		f.info = info.join('; ');
 
 		if (!f.uncookable) {
-			f.recipes = [];
-			const tags = numericTags(f);
+			if (matchRecipes || !f.recipes) {
+				f.recipes = [];
+				const tags = numericTags(f);
 
-			includedRecipes.forEach(recipe => {
-				const r = recipe.requirements;
-				let qualifies = false;
-				let i = r.length;
+				includedRecipes.forEach(recipe => {
+					const r = recipe.requirements;
+					let qualifies = false;
+					let idx = r.length;
 
-				while (i--) {
-					if (r[i].test(null, f.nameObject, tags)) {
-						if (!r[i].cancel && !qualifies) {
-							qualifies = true;
-						}
-					} else {
-						if (r[i].cancel) {
-							return;
+					while (idx--) {
+						if (r[idx].test(null, f.nameObject, tags)) {
+							if (!r[idx].cancel && !qualifies) {
+								qualifies = true;
+							}
+						} else {
+							if (r[idx].cancel) {
+								return;
+							}
 						}
 					}
-				}
 
-				if (qualifies) {
-					f.recipes!.push(recipe);
-				}
-			});
+					if (qualifies) {
+						f.recipes!.push(recipe);
+					}
+				});
+			}
 
 			if (f.recipes.length > 0) {
 				f.ingredient = true;

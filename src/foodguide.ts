@@ -143,10 +143,36 @@ import './locales/index.js';
 		getStorage: () => tabStorage,
 	});
 
+	const allFoods = Array.from(food);
+	const allRecipes = Array.from(recipes);
+	let disjunctionLocale = '';
+	let disjunctionFormatter: Intl.ListFormat | undefined;
+	const formatDisjunction = (items: string[]) => {
+		const locale = getLocale();
+		if (disjunctionLocale !== locale) {
+			disjunctionLocale = locale;
+			try {
+				disjunctionFormatter = new Intl.ListFormat(locale, { type: 'disjunction' });
+			} catch {
+				disjunctionFormatter = new Intl.ListFormat('en', { type: 'disjunction' });
+			}
+		}
+		return disjunctionFormatter!.format(items);
+	};
 	const modeRefreshers: (() => void)[] = [];
 	const localeTables = new Set<SortableTable>();
 	/** Tables in closed tabs, which catch up with a language change when their tab opens. */
 	const staleTables = new Set<SortableTable>();
+	/** Deferred panel callbacks (mode/locale refreshes for closed tabs). */
+	const stalePanelRefreshers = new Map<HTMLElement, Set<() => void>>();
+	const deferPanelRefresh = (panel: HTMLElement, callback: () => void) => {
+		let actions = stalePanelRefreshers.get(panel);
+		if (!actions) {
+			actions = new Set();
+			stalePanelRefreshers.set(panel, actions);
+		}
+		actions.add(callback);
+	};
 	const updateTableLocales = () => {
 		staleTables.clear();
 		for (const table of Array.from(localeTables)) {
@@ -160,6 +186,13 @@ import './locales/index.js';
 		}
 	};
 	const updateStaleTables = (panel: HTMLElement) => {
+		const actions = stalePanelRefreshers.get(panel);
+		if (actions) {
+			stalePanelRefreshers.delete(panel);
+			for (const run of actions) {
+				run();
+			}
+		}
 		for (const table of Array.from(staleTables)) {
 			if (panel.contains(table)) {
 				staleTables.delete(table);
@@ -274,21 +307,26 @@ import './locales/index.js';
 			}
 		}
 	});
-	// Most foods never appear in a table, so build their links when a row first needs them.
+	// Most foods and recipes never appear in a table, so build their links when a row first needs them.
 	let foodLinks = new Map<string, Linkable>();
 	const linkFoodText = (text: string) => {
-		const linked = foodLinks.get(text) ?? makeLinkable(text);
-		foodLinks.set(text, linked);
+		let linked = foodLinks.get(text);
+		if (linked === undefined) {
+			linked = makeLinkable(text, { button: true });
+			foodLinks.set(text, linked);
+		}
 		return linked;
 	};
-	const refreshFoodRecipes = () => {
+	const refreshFoodRecipes = (matchRecipes = true) => {
 		foodLinks = new Map();
 		updateFoodRecipes(
-			recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask)),
-			{ link: false },
+			matchRecipes
+				? recipes.filter(r => matchesMode(r.modeMask, modeMask, r.charMask, charMask))
+				: recipes,
+			{ link: false, matchRecipes },
 		);
 	};
-	updateRecipeText();
+	updateRecipeText({ link: false });
 	refreshFoodRecipes();
 
 	const langPicker = document.querySelector<HTMLSelectElement>('#language-picker');
@@ -326,12 +364,17 @@ import './locales/index.js';
 		if (langPicker) {
 			langPicker.value = getLocale();
 		}
-		updateRecipeText();
+		updateRecipeText({ link: false });
 		// Rebuild per-food info (tag chips, "dry in N days") so localized
-		// labels appear without changing the active mode/character.
-		refreshFoodRecipes();
+		// labels appear without redoing mode-dependent recipe matching.
+		refreshFoodRecipes(false);
 		if (simulatorLocaleRefresh) {
-			simulatorLocaleRefresh();
+			const simPanel = document.getElementById('simulator');
+			if (simPanel?.hidden) {
+				deferPanelRefresh(simPanel, simulatorLocaleRefresh);
+			} else {
+				simulatorLocaleRefresh();
+			}
 		}
 		updateTableLocales();
 	});
@@ -777,6 +820,17 @@ import './locales/index.js';
 		const ihunger = (itemMods.hunger ?? item.hunger ?? NaN) * mult;
 		const isanity = (itemMods.sanity ?? item.sanity ?? NaN) * mult;
 
+		const requiresCell =
+			'requires' in item && item.requires
+				? typeof item.requires === 'string'
+					? linkFoodText(item.requires)
+					: item.requires
+				: '';
+		const modeCell =
+			'mode' in item && item.mode
+				? linkFoodText(`[tag:${item.mode}|img/${modes[item.mode].img}]`)
+				: '';
+
 		return cells(
 			'td',
 			item.img ? `${item.img}:${itemName(item)}` : '',
@@ -788,9 +842,9 @@ import './locales/index.js';
 			isDish ? formatPerish(item.perish) : '',
 			isDish ? formatSeconds((item.cooktime * base_cook_time + 0.5) | 0) : '',
 			item.priority || '0',
-			('requires' in item && item.requires) || '',
+			requiresCell,
 			('note' in item && item.note) || '',
-			('modeNode' in item && item.modeNode) || '',
+			modeCell,
 		);
 	};
 
@@ -987,23 +1041,43 @@ import './locales/index.js';
 		[foodSearch, () => foodTable],
 		[recipeSearch, () => recipeTable],
 	] as const) {
-		input.addEventListener('input', () => getTable()?.update());
+		input.addEventListener('input', () => getTable()?.updateFilter());
 		input.addEventListener('keydown', event => {
 			if (event.key === 'Escape' && !event.isComposing && input.value) {
 				event.preventDefault();
 				input.value = '';
-				getTable()?.update();
+				getTable()?.updateFilter();
 			}
 		});
 	}
 
-	modeRefreshers.push(() => {
+	const refreshFoodListForMode = () => {
 		foodHighlighted = foodHighlight ? matchingNames(food, foodHighlight, true) : [];
-		recipeHighlighted = recipeHighlight ? matchingNames(recipes, recipeHighlight) : [];
-		foodTable?.update();
-		recipeTable?.update();
 		foodTable?.updateAutoHide?.(getAutoHideColumns(['Sanity']));
+		foodTable?.update();
+	};
+	const refreshRecipeListForMode = () => {
+		recipeHighlighted = recipeHighlight ? matchingNames(recipes, recipeHighlight) : [];
 		recipeTable?.updateAutoHide?.(getAutoHideColumns(['Sanity', 'Cook Time', 'Notes']));
+		recipeTable?.update();
+	};
+	modeRefreshers.push(() => {
+		const foodPanel = document.getElementById('foodlist');
+		if (foodTable) {
+			if (foodPanel?.hidden) {
+				deferPanelRefresh(foodPanel, refreshFoodListForMode);
+			} else {
+				refreshFoodListForMode();
+			}
+		}
+		const recipePanel = document.getElementById('crockpot');
+		if (recipeTable) {
+			if (recipePanel?.hidden) {
+				deferPanelRefresh(recipePanel, refreshRecipeListForMode);
+			} else {
+				refreshRecipeListForMode();
+			}
+		}
 	});
 
 	// statistics analyzer
@@ -1376,8 +1450,6 @@ import './locales/index.js';
 				makableButton.after(makableDiv);
 				makableDiv.appendChild(makableFootnote);
 
-				refreshFoodRecipes();
-
 				// Create pause button upfront
 				const pauseButton = document.createElement('button');
 				pauseButton.appendChild(document.createTextNode(t('pause')));
@@ -1681,12 +1753,22 @@ import './locales/index.js';
 			} else {
 				parent.before(clearIngredientsBtn);
 			}
+			interface PickerIngredientOption {
+				element: HTMLSpanElement;
+				key: string;
+				name: string;
+				marker: HTMLSpanElement;
+				toggle: HTMLSpanElement;
+				subtract: HTMLSpanElement;
+				count: number;
+			}
 			const fixedSlots = Array.from(parent.querySelectorAll<HTMLElement>('.ingredient'));
 			const slots: string[] = [];
 			let pickerOptions: (
-				| { element: HTMLSpanElement; key: string; name: string }
+				| PickerIngredientOption
 				| { element: HTMLSpanElement; selectFilter: () => void }
 			)[] = [];
+			const optionByElement = new WeakMap<HTMLElement, PickerIngredientOption>();
 			let groupLabels: { element: HTMLSpanElement; key: StringKey; count: number }[] = [];
 			const updateGroupLabels = () => {
 				for (const { element, key, count } of groupLabels) {
@@ -1727,23 +1809,67 @@ import './locales/index.js';
 			const feedbackSizing = document.createElement('div');
 			feedbackSizing.className = 'ingredient-feedback-sizing';
 			feedbackSizing.setAttribute('aria-hidden', 'true');
-			// Grid overlays measure every possible error so wrapping never moves the slots.
+			// Measure worst-case error strings in the overlay grid so wrapping never moves the slots.
 			const updateFeedbackSizing = () => {
 				const samples = [t('ingredientSlotEmpty')];
-				for (const item of Array.from(from).filter(testmode)) {
-					if (fixedSlots.length) {
-						samples.push(t('ingredientPotFull', { name: itemName(item) }));
+				const longestNames: { name: string; length: number }[] = [];
+				let longestWord = '';
+				let longestWordLen = 0;
+				let secondLongestWord = '';
+				let secondLongestWordLen = 0;
+				for (let idx = 0; idx < from.length; idx++) {
+					const item = from[idx];
+					if (!testmode(item)) {
+						continue;
 					}
-					samples.push(t('ingredientNotSelected', { name: itemName(item) }));
+					const localized = itemName(item);
+					const len = localized.length;
+					if (
+						longestNames.length < 5 ||
+						len > longestNames[longestNames.length - 1].length
+					) {
+						longestNames.push({ name: localized, length: len });
+						longestNames.sort((a, b) => b.length - a.length);
+						if (longestNames.length > 5) {
+							longestNames.length = 5;
+						}
+					}
+					for (const word of localized.split(/\s+/)) {
+						if (word.length > longestWordLen) {
+							secondLongestWord = longestWord;
+							secondLongestWordLen = longestWordLen;
+							longestWord = localized;
+							longestWordLen = word.length;
+						} else if (
+							word.length > secondLongestWordLen &&
+							localized !== longestWord
+						) {
+							secondLongestWord = localized;
+							secondLongestWordLen = word.length;
+						}
+					}
 				}
-				feedbackSizing.replaceChildren(
-					...samples.map(message => {
-						const sample = document.createElement('div');
-						sample.className = 'ingredient-feedback';
-						sample.textContent = message;
-						return sample;
-					}),
-				);
+				const candidateNames = new Set(longestNames.map(entry => entry.name));
+				if (longestWord) {
+					candidateNames.add(longestWord);
+				}
+				if (secondLongestWord) {
+					candidateNames.add(secondLongestWord);
+				}
+				for (const candidate of candidateNames) {
+					if (fixedSlots.length) {
+						samples.push(t('ingredientPotFull', { name: candidate }));
+					}
+					samples.push(t('ingredientNotSelected', { name: candidate }));
+				}
+				const fragment = document.createDocumentFragment();
+				for (const message of samples) {
+					const sample = document.createElement('div');
+					sample.className = 'ingredient-feedback';
+					sample.textContent = message;
+					fragment.appendChild(sample);
+				}
+				feedbackSizing.replaceChildren(fragment);
 			};
 			const pickerSummary = document.createElement('div');
 			pickerSummary.className = 'ingredient-search-summary';
@@ -2056,106 +2182,106 @@ import './locales/index.js';
 					: null;
 			let pressedAction: Element | null | undefined;
 			let releasedAction: Element | null | undefined;
+			// Build one reusable option shell; pointer shortcuts live inside the atomic option
+			// so keyboard users stay on the combobox without nested interactive controls.
+			const optionTemplate = document.createElement('span');
+			optionTemplate.className = 'item';
+			optionTemplate.setAttribute('role', 'option');
+			optionTemplate.setAttribute('aria-selected', 'false');
+			const templateName = document.createElement('span');
+			templateName.className = 'text';
+			const templateActions = document.createElement('span');
+			templateActions.className = 'ingredient-option-actions';
+			templateActions.setAttribute('aria-hidden', 'true');
+			const templateToggle = document.createElement('span');
+			templateToggle.className = 'ingredient-toggle';
+			const templateCheckbox = document.createElement('span');
+			templateCheckbox.className = 'ingredient-toggle-visual';
+			const templateMarker = document.createElement('span');
+			templateMarker.className = 'ingredient-picked-marker';
+			templateCheckbox.appendChild(templateMarker);
+			templateToggle.appendChild(templateCheckbox);
+			const templateSubtract = document.createElement('span');
+			templateSubtract.className = 'ingredient-subtract';
+			templateSubtract.hidden = true;
+			const templateMinus = document.createElement('span');
+			templateMinus.className = 'ingredient-subtract-visual';
+			templateSubtract.appendChild(templateMinus);
+			// Draw the minus in CSS so it doesn't alter the ingredient's name.
+			templateActions.append(templateToggle, templateSubtract);
+			optionTemplate.append(templateName, document.createTextNode(' '), templateActions);
+
 			const liIntoPicker = function (this: HTMLElement, item: GuideItem) {
+				const localized = itemName(item);
+				const li = optionTemplate.cloneNode(true) as HTMLSpanElement;
+				const name = li.firstChild as HTMLSpanElement;
+				const actions = li.lastChild as HTMLSpanElement;
+				const toggle = actions.firstChild as HTMLSpanElement;
+				const marker = toggle.firstChild!.firstChild as HTMLSpanElement;
+				const subtract = actions.lastChild as HTMLSpanElement;
+
 				const img = makeImage(item.img);
 				img.setAttribute('aria-hidden', 'true');
-
-				img.title = itemName(item);
-
-				const li = document.createElement('span');
-				li.classList.add('item');
-				li.appendChild(img);
-
-				const name = document.createElement('span');
-				name.classList.add('text');
-				name.appendChild(document.createTextNode(itemName(item)));
-				li.appendChild(name);
-				li.appendChild(document.createTextNode(' '));
-				// These are pointer shortcuts within one atomic listbox option. Keyboard
-				// and assistive-technology users keep focus on the combobox and use Enter
-				// modifiers; nesting buttons/checkboxes would break listbox semantics.
-				const actions = document.createElement('span');
-				actions.className = 'ingredient-option-actions';
-				actions.setAttribute('aria-hidden', 'true');
-				const toggle = document.createElement('span');
-				toggle.className = 'ingredient-toggle';
-				const checkbox = document.createElement('span');
-				checkbox.className = 'ingredient-toggle-visual';
-				const marker = document.createElement('span');
-				marker.className = 'ingredient-picked-marker';
-				checkbox.appendChild(marker);
-				toggle.appendChild(checkbox);
-				const subtract = document.createElement('span');
-				subtract.className = 'ingredient-subtract';
-				subtract.hidden = true;
-				const minus = document.createElement('span');
-				minus.className = 'ingredient-subtract-visual';
-				subtract.appendChild(minus);
-				// Draw the minus in CSS so it doesn't alter the ingredient's name.
-				actions.append(toggle, subtract);
-				li.appendChild(actions);
+				img.title = localized;
+				li.insertBefore(img, name);
+				name.textContent = localized;
 
 				li.dataset.id = item.key;
 				li.id = `ingredient-result-${index}-${pickerOptions.length}`;
-				li.setAttribute('role', 'option');
-				li.setAttribute('aria-label', itemName(item));
-				li.setAttribute('aria-selected', 'false');
+				li.setAttribute('aria-label', localized);
 
-				bindActivation(
-					li,
-					event => {
-						const press = pressedAction;
-						const release = releasedAction;
-						pressedAction = undefined;
-						releasedAction = undefined;
-						// The browser can retarget a drag between badges and the tile to their
-						// common ancestor, where it would otherwise be treated as an add.
-						const pointerClick =
-							event.detail > 0 && press !== undefined && release !== undefined;
-						if (pointerClick && press !== release) {
-							return;
-						}
-						const action = pointerClick ? release : actionAt(event.target);
-						if (action === subtract) {
-							if (li.classList.contains('faded')) {
-								pickItem(item.key, li, true);
-							}
-						} else if (action === toggle && li.classList.contains('faded')) {
-							removeAllCopies(item.key, li);
-						} else {
-							pickItem(item.key, li);
-						}
-					},
-					() => pickItem(item.key, li, true),
-				);
+				const entry: PickerIngredientOption = {
+					element: li,
+					key: item.key,
+					name: localized,
+					marker,
+					toggle,
+					subtract,
+					count: -1,
+				};
+				optionByElement.set(li, entry);
 				this.appendChild(li);
-				pickerOptions.push({ element: li, key: item.key, name: itemName(item) });
+				pickerOptions.push(entry);
 			};
 
 			const updateSelectionIndicators = () => {
 				const counts = new Map<string, number>();
-				const selected = limited ? fixedSlots.map(slot => slot.dataset.id) : slots;
-				for (const id of selected) {
-					if (id) {
-						counts.set(id, (counts.get(id) || 0) + 1);
+				if (limited) {
+					for (let s = 0; s < fixedSlots.length; s++) {
+						const id = fixedSlots[s].dataset.id;
+						if (id) {
+							counts.set(id, (counts.get(id) || 0) + 1);
+						}
+					}
+				} else {
+					for (let s = 0; s < slots.length; s++) {
+						const id = slots[s];
+						if (id) {
+							counts.set(id, (counts.get(id) || 0) + 1);
+						}
 					}
 				}
-				for (const option of pickerOptions) {
+				for (let o = 0; o < pickerOptions.length; o++) {
+					const option = pickerOptions[o];
 					if (!('key' in option)) {
 						continue;
 					}
-					const { element, key, name } = option;
-					const count = counts.get(key) || 0;
+					const count = counts.get(option.key) || 0;
+					if (option.count === count) {
+						continue;
+					}
+					const firstInit = option.count === -1;
+					option.count = count;
+					const { element, name, marker, toggle, subtract } = option;
 					element.classList.toggle('faded', count > 0);
-					element.querySelector('.ingredient-picked-marker')!.textContent =
-						count > 1 ? String(count) : '';
-					element.querySelector<HTMLElement>('.ingredient-toggle')!.title = t(
-						count ? 'removeAllIngredient' : 'addNamedIngredient',
-						{ name },
-					);
-					const subtract = element.querySelector<HTMLElement>('.ingredient-subtract')!;
+					marker.textContent = count > 1 ? String(count) : '';
+					toggle.title = t(count ? 'removeAllIngredient' : 'addNamedIngredient', {
+						name,
+					});
 					subtract.hidden = count <= 1;
-					subtract.title = t('removeOneIngredient', { name });
+					if (firstInit) {
+						subtract.title = t('removeOneIngredient', { name });
+					}
 					// The accessible name must include the quantity shown in the badge.
 					element.setAttribute('aria-label', count > 1 ? `${name} ${count}` : name);
 					if (count) {
@@ -2163,7 +2289,7 @@ import './locales/index.js';
 							'aria-description',
 							t(limited ? 'ingredientInPot' : 'ingredientInInventory', { count }),
 						);
-					} else {
+					} else if (!firstInit) {
 						element.removeAttribute('aria-description');
 					}
 				}
@@ -2296,12 +2422,15 @@ import './locales/index.js';
 				const search = getSearch();
 				let names = matchingNames(from, search, allowUncookable);
 				const matchingCount = names.length;
-				names = filterCookingIngredients(names, cookingControls.getValue(), {
-					ingredients: food.filter(() => true),
-					recipes: recipes.filter(() => true),
-					modeMask,
-					charMask,
-				});
+				const cookingPref = cookingControls.getValue();
+				if (cookingPref !== 'all') {
+					names = filterCookingIngredients(names, cookingPref, {
+						ingredients: allFoods,
+						recipes: allRecipes,
+						modeMask,
+						charMask,
+					});
+				}
 				cookingHiddenCount = matchingCount - names.length;
 
 				const sortType = sortControls.getValue();
@@ -2368,6 +2497,7 @@ import './locales/index.js';
 				pickerTables.length = 0;
 			};
 
+			let disposeActiveDiscoveryGrinder = () => {};
 			if (parent.id === 'ingredients') {
 				//simulator
 				loadSimulatorIngredients = items => {
@@ -2401,8 +2531,10 @@ import './locales/index.js';
 					}
 				};
 
+				let updateSimulatorHeadings = () => {};
 				updateRecipes = () => {
 					disposePickerTables();
+					updateSimulatorHeadings = () => {};
 					ingredients = fixedSlots.map(slot => {
 						const item = getSlot(slot);
 						return item && 'nameObject' in item ? item : null;
@@ -2419,6 +2551,7 @@ import './locales/index.js';
 					const hunger = cooking[0].hunger;
 					const sanity = cooking[0].sanity;
 					const winners = winningRecipes(cooking);
+					const fullPot = ingredients.every(item => item !== null);
 
 					let table = makeSortableTable({
 						captionKey: 'tableCookingResults',
@@ -2463,34 +2596,25 @@ import './locales/index.js';
 
 					const outcomeSection = makeElement('section');
 					outcomeSection.className = 'tool-section';
-					outcomeSection.append(makeElement('h2', t('tableCookingResults')));
-					const outcomeNote = makeElement('p', t('discoveryHighlightsNote'));
-					if (ingredients.every(item => item !== null)) {
-						outcomeNote.textContent = winners.length
-							? t('simulatorMakes', {
-									recipes: new Intl.ListFormat(getLocale(), {
-										type: 'disjunction',
-									}).format(winners.map(itemName)),
-								})
-							: t('cookbookUnavailable');
-					}
+					const outcomeHeading = makeElement('h2');
+					const outcomeNote = makeElement('p');
 					outcomeNote.className = 'section-note outcome-note';
-					outcomeSection.append(outcomeNote, table);
+					outcomeSection.append(outcomeHeading, outcomeNote, table);
 					results.append(outcomeSection);
 					pickerTables.push(table);
 
+					let suggestionHeading: HTMLHeadingElement | undefined;
+					let suggestionNote: HTMLParagraphElement | undefined;
 					if (ingredients[0] !== null) {
 						getSuggestions(suggestions, ingredients, cooking);
 
 						if (suggestions.length > 0) {
 							const suggestionSection = makeElement('section');
 							suggestionSection.className = 'tool-section';
-							suggestionSection.append(
-								makeElement('h2', t('tableRecipeSuggestions')),
-							);
-							const suggestionNote = makeElement('p', t('discoveryMoreSuggestions'));
+							suggestionHeading = makeElement('h2');
+							suggestionNote = makeElement('p');
 							suggestionNote.className = 'section-note';
-							suggestionSection.append(suggestionNote);
+							suggestionSection.append(suggestionHeading, suggestionNote);
 							table = makeSortableTable({
 								captionKey: 'tableRecipeSuggestions',
 								headers: {
@@ -2534,15 +2658,35 @@ import './locales/index.js';
 							pickerTables.push(table);
 						}
 					}
+
+					// Update headings and notes in place on locale changes; updateTableLocales() refreshes the tables once.
+					updateSimulatorHeadings = () => {
+						outcomeHeading.textContent = t('tableCookingResults');
+						outcomeNote.textContent = fullPot
+							? winners.length
+								? t('simulatorMakes', {
+										recipes: formatDisjunction(winners.map(itemName)),
+									})
+								: t('cookbookUnavailable')
+							: t('discoveryHighlightsNote');
+						if (suggestionHeading && suggestionNote) {
+							suggestionHeading.textContent = t('tableRecipeSuggestions');
+							suggestionNote.textContent = t('discoveryMoreSuggestions');
+						}
+					};
+					updateSimulatorHeadings();
 				};
-				simulatorLocaleRefresh = updateRecipes;
+				simulatorLocaleRefresh = () => updateSimulatorHeadings();
 			} else if (parent.id === 'inventory') {
 				//discovery
 				let discoveryGrinder: ReturnType<typeof makeRecipeGrinder> | undefined;
-				updateRecipes = () => {
-					disposePickerTables();
+				disposeActiveDiscoveryGrinder = () => {
 					discoveryGrinder?.dispose();
 					discoveryGrinder = undefined;
+				};
+				updateRecipes = () => {
+					disposePickerTables();
+					disposeActiveDiscoveryGrinder();
 					ingredients = Array.from(parent.querySelectorAll<HTMLElement>('.ingredient'))
 						.map(slot => {
 							const item = getSlot(slot);
@@ -2881,6 +3025,50 @@ import './locales/index.js';
 				pressedAction = undefined;
 				releasedAction = undefined;
 			});
+			const optionFromEvent = (target: EventTarget | null) => {
+				const li =
+					target instanceof Element
+						? target.closest<HTMLElement>('.item[role="option"]')
+						: null;
+				return li ? optionByElement.get(li) : undefined;
+			};
+			bindActivation(
+				dropdown,
+				event => {
+					const option = optionFromEvent(event.target);
+					if (!option) {
+						return;
+					}
+					const press = pressedAction;
+					const release = releasedAction;
+					pressedAction = undefined;
+					releasedAction = undefined;
+					// The browser can retarget a drag between badges and the tile to their
+					// common ancestor, where it would otherwise be treated as an add.
+					const pointerClick =
+						event.detail > 0 && press !== undefined && release !== undefined;
+					if (pointerClick && press !== release) {
+						return;
+					}
+					const action = pointerClick ? release : actionAt(event.target);
+					const li = option.element;
+					if (action === option.subtract) {
+						if (li.classList.contains('faded')) {
+							pickItem(option.key, li, true);
+						}
+					} else if (action === option.toggle && li.classList.contains('faded')) {
+						removeAllCopies(option.key, li);
+					} else {
+						pickItem(option.key, li);
+					}
+				},
+				event => {
+					const option = optionFromEvent(event.target);
+					if (option) {
+						pickItem(option.key, option.element, true);
+					}
+				},
+			);
 
 			refreshPicker();
 
@@ -3138,13 +3326,22 @@ import './locales/index.js';
 					ensureEmptySlot();
 				}
 			};
-			modeRefreshers.push(
-				refreshSelection,
-				refreshPicker,
-				updateRecipes,
-				updateFeedbackSizing,
-			);
-			document.addEventListener('foodguide:localechange', () => {
+			const pickerPanel = picker.closest<HTMLElement>('[role=tabpanel]');
+			const refreshPickerForMode = () => {
+				refreshPicker();
+				updateRecipes();
+				updateFeedbackSizing();
+			};
+			modeRefreshers.push(() => {
+				refreshSelection();
+				disposeActiveDiscoveryGrinder();
+				if (pickerPanel?.hidden) {
+					deferPanelRefresh(pickerPanel, refreshPickerForMode);
+				} else {
+					refreshPickerForMode();
+				}
+			});
+			const refreshPickerForLocale = () => {
 				const error = pickerError;
 				const wasHidden = dropdown.hidden;
 				refreshSelection();
@@ -3153,10 +3350,7 @@ import './locales/index.js';
 				picker.setAttribute('aria-expanded', String(!wasHidden));
 				updateSortHelp();
 				updateCookingHelp();
-				updateGroupLabels();
 				updateFeedbackSizing();
-				updateSelectionIndicators();
-				updateSearchFeedback();
 				if (error) {
 					pickerError = error;
 					announcePicker(
@@ -3169,10 +3363,16 @@ import './locales/index.js';
 				}
 				for (const slot of parent.querySelectorAll<HTMLElement>('.ingredient')) {
 					const item = getSlot(slot);
-					slot.setAttribute(
-						'aria-label',
-						item ? t('removeIngredient', { name: itemName(item) }) : t('addIngredient'),
-					);
+					if (!item) {
+						slot.setAttribute('aria-label', t('addIngredient'));
+					}
+				}
+			};
+			document.addEventListener('foodguide:localechange', () => {
+				if (pickerPanel?.hidden) {
+					deferPanelRefresh(pickerPanel, refreshPickerForLocale);
+				} else {
+					refreshPickerForLocale();
 				}
 			});
 		}

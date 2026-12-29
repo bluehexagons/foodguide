@@ -137,6 +137,7 @@ export const makeImage = (() => {
 	 * @param {string} url - Image URL
 	 */
 	makeImage.queue = queueIcon;
+	makeImage.isLoaded = () => manifestLoaded;
 
 	return makeImage;
 })();
@@ -161,16 +162,19 @@ export const makeLinkable = (() => {
 		return ` ${b.toUpperCase()}`;
 	};
 
-	return (str: string) => {
-		const processed =
-			str &&
-			str
-				.replace(leftSearch, addLeftClass)
-				.replace(leftSearch, addLeftClass)
-				.replace(rightSearch, addRightClass);
-		const results = processed && processed.split(linkSearch);
+	return (str: string, { button = false }: { button?: boolean } = {}) => {
+		if (!str || !str.includes('[')) {
+			return str;
+		}
+		const processed = str.includes('][')
+			? str
+					.replace(leftSearch, addLeftClass)
+					.replace(leftSearch, addLeftClass)
+					.replace(rightSearch, addRightClass)
+			: str;
+		const results = processed.split(linkSearch);
 
-		if (!results || results.length === 1) {
+		if (results.length === 1) {
 			return processed;
 		} else if (typeof document === 'undefined') {
 			return processed;
@@ -186,19 +190,20 @@ export const makeLinkable = (() => {
 					row = document.createElement('div');
 					row.className = 'cellRow';
 				} else {
-					const span = document.createElement('span');
-
-					span.classList.add('link');
-					if (results[i + 2] !== '') {
-						span.classList.add(...results[i + 2].split(' '));
+					const linkEl = document.createElement(button ? 'button' : 'span');
+					if (button) {
+						(linkEl as HTMLButtonElement).type = 'button';
 					}
-					span.dataset.link = results[i];
+					const extraClasses = results[i + 2];
+					linkEl.className = extraClasses ? `link ${extraClasses}` : 'link';
+					linkEl.dataset.link = results[i];
 
-					if (results[i + 1] && results[i + 1].indexOf('img/') === 0) {
-						span.appendChild(
-							document.createTextNode(results[i + 1].split(' ').slice(1).join(' ')),
-						);
-						const url = results[i + 1].split(' ')[0];
+					const labelPart = results[i + 1];
+					if (labelPart && labelPart.startsWith('img/')) {
+						const spaceIndex = labelPart.indexOf(' ');
+						const url = spaceIndex === -1 ? labelPart : labelPart.slice(0, spaceIndex);
+						const text = spaceIndex === -1 ? '' : labelPart.slice(spaceIndex + 1);
+						linkEl.appendChild(document.createTextNode(text));
 						const image = makeImage(url);
 
 						const canonical = results[i].replace(
@@ -206,8 +211,8 @@ export const makeLinkable = (() => {
 							'',
 						);
 						const fallback = (
-							url.substr(4, 1).toUpperCase() +
-							url.substr(5).replace(titleCase, toTitleCase)
+							url.slice(4, 5).toUpperCase() +
+							url.slice(5).replace(titleCase, toTitleCase)
 						).split('.')[0];
 						const name =
 							modes[canonical]?.name ||
@@ -215,14 +220,12 @@ export const makeLinkable = (() => {
 								? canonical
 								: fallback);
 						image.title = localizedName(name);
-						span.appendChild(image);
+						linkEl.appendChild(image);
 					} else {
-						span.appendChild(
-							document.createTextNode(results[i + 1] ? results[i + 1] : results[i]),
-						);
+						linkEl.appendChild(document.createTextNode(labelPart || results[i]));
 					}
 
-					row.appendChild(span);
+					row.appendChild(linkEl);
 				}
 
 				row.appendChild(document.createTextNode(results[i + 3]));

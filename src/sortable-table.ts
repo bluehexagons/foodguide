@@ -15,6 +15,7 @@ import { makeImage } from './utils.js';
 
 export interface SortableTable extends HTMLDivElement {
 	update: (scrollHighlight?: boolean) => void;
+	updateFilter: () => void;
 	updateLocale: () => void;
 	setMaxRows: (max: number) => void;
 	/** Refresh a grouped snapshot while preserving the current browsing position. */
@@ -100,10 +101,53 @@ export const createSortableTableFactory = ({
 	responsiveTables,
 }: TableFactoryOptions) => {
 	let tableSequence = 0;
+	let convertFragmentLinks = false;
+	const linkedFragmentCache = new WeakMap<DocumentFragment, DocumentFragment>();
 	const queueIcon = (icon: HTMLSpanElement) => {
 		if (icon.dataset.src) {
 			makeImage.queue(icon, icon.dataset.src);
 		}
+	};
+	const convertLinksToButtons = (fragment: DocumentFragment) => {
+		for (const link of fragment.querySelectorAll<HTMLElement>('span.link[data-link]')) {
+			const button = document.createElement('button');
+			button.type = 'button';
+			for (const attribute of link.attributes) {
+				button.setAttribute(attribute.name, attribute.value);
+			}
+			button.append(...link.childNodes);
+			link.replaceWith(button);
+		}
+	};
+	const cloneCellFragment = (fragment: DocumentFragment): DocumentFragment => {
+		const loaded = makeImage.isLoaded();
+		if (convertFragmentLinks) {
+			if (loaded) {
+				let cached = linkedFragmentCache.get(fragment);
+				if (!cached) {
+					if (!fragment.querySelector('span.link[data-link]')) {
+						// Already built with <button class="link">; avoid double-cloning.
+						Array.prototype.forEach.call(fragment.querySelectorAll('.icon'), queueIcon);
+						linkedFragmentCache.set(fragment, fragment);
+						return fragment.cloneNode(true) as DocumentFragment;
+					}
+					cached = fragment.cloneNode(true) as DocumentFragment;
+					convertLinksToButtons(cached);
+					Array.prototype.forEach.call(cached.querySelectorAll('.icon'), queueIcon);
+					linkedFragmentCache.set(fragment, cached);
+				}
+				return cached.cloneNode(true) as DocumentFragment;
+			}
+			const clone = fragment.cloneNode(true) as DocumentFragment;
+			convertLinksToButtons(clone);
+			Array.prototype.forEach.call(clone.querySelectorAll('.icon'), queueIcon);
+			return clone;
+		}
+		const clone = fragment.cloneNode(true) as DocumentFragment;
+		if (!loaded) {
+			Array.prototype.forEach.call(clone.querySelectorAll('.icon'), queueIcon);
+		}
+		return clone;
 	};
 
 	const cells = (cellType: 'td' | 'th', ...values: (string | number | Node)[]) => {
@@ -111,22 +155,26 @@ export const createSortableTableFactory = ({
 
 		for (const cell of values) {
 			const td = document.createElement(cellType);
-			const text = String(cell);
 
 			if (cell instanceof DocumentFragment) {
-				td.appendChild(cell.cloneNode(true));
-				Array.prototype.forEach.call(td.querySelectorAll('.icon'), queueIcon);
-			} else if (text.startsWith('img/')) {
-				const [url, title = text] = text.split(':');
-				const image = makeImage(url);
-				image.title = title;
-				td.appendChild(image);
+				td.appendChild(cloneCellFragment(cell));
 			} else if (cell instanceof Element) {
 				td.appendChild(cell);
 			} else {
-				td.appendChild(document.createTextNode(text));
-				if (/^[+-]?\d/.test(text.trim()) || text.trim() === '') {
-					td.classList.add('numeric-cell');
+				const text = String(cell);
+				if (text.startsWith('img/')) {
+					const colon = text.indexOf(':');
+					const url = colon === -1 ? text : text.slice(0, colon);
+					const title = colon === -1 ? text : text.slice(colon + 1);
+					const image = makeImage(url);
+					image.title = title;
+					td.appendChild(image);
+				} else {
+					td.appendChild(document.createTextNode(text));
+					const trimmed = text.trim();
+					if (trimmed === '' || /^[+-]?\d/.test(trimmed)) {
+						td.classList.add('numeric-cell');
+					}
 				}
 			}
 
@@ -184,7 +232,7 @@ export const createSortableTableFactory = ({
 		caption.className = 'sr-only';
 		let disposed = false;
 		const updateScrollAccess = () => {
-			if (disposed) {
+			if (disposed || container.closest('[hidden]')) {
 				return;
 			}
 			const overflowing = wrapper.scrollWidth > wrapper.clientWidth + 1;
@@ -220,6 +268,7 @@ export const createSortableTableFactory = ({
 		let scrollFrame: number | undefined;
 		container.dispose = () => {
 			disposed = true;
+			cachedRows.clear();
 			scrollObserver.disconnect();
 			if (scrollFrame !== undefined) {
 				cancelAnimationFrame(scrollFrame);
@@ -267,24 +316,45 @@ export const createSortableTableFactory = ({
 			return window.innerWidth <= 900 ? autoHiddenColumns : new Set<number>();
 		};
 
+		let hasHiddenColumns = false;
+		const applyRowVisibility = (row: HTMLTableRowElement, hidden: Set<number>) => {
+			if (
+				row.classList.contains('table-empty-row') ||
+				row.classList.contains('table-group-pager')
+			) {
+				(row.firstElementChild as HTMLTableCellElement).colSpan = Math.max(
+					1,
+					headerKeys.length - hidden.size,
+				);
+				return;
+			}
+			const rowCells = row.children;
+			for (let index = 0; index < rowCells.length; index++) {
+				rowCells[index].classList.toggle('col-hidden', hidden.has(index));
+			}
+		};
 		const applyColumnVisibility = () => {
 			const hidden = effectiveHiddenColumns();
 			const focusedCell = table.contains(document.activeElement)
 				? document.activeElement?.closest<HTMLTableCellElement>('th, td')
 				: null;
-			for (const row of table.querySelectorAll('tr')) {
-				if (
-					row.classList.contains('table-empty-row') ||
-					row.classList.contains('table-group-pager')
-				) {
-					(row.firstElementChild as HTMLTableCellElement).colSpan = Math.max(
-						1,
-						headerKeys.length - hidden.size,
-					);
-					continue;
+			if (hidden.size > 0 || hasHiddenColumns) {
+				applyRowVisibility(headerRow, hidden);
+				const bodyRows = body.rows;
+				for (let i = 0; i < bodyRows.length; i++) {
+					applyRowVisibility(bodyRows[i], hidden);
 				}
-				for (let index = 0; index < row.children.length; index++) {
-					row.children[index].classList.toggle('col-hidden', hidden.has(index));
+				hasHiddenColumns = hidden.size > 0;
+			} else if (rows === 0 || groupRows) {
+				const bodyRows = body.rows;
+				for (let i = 0; i < bodyRows.length; i++) {
+					const row = bodyRows[i];
+					if (
+						row.classList.contains('table-empty-row') ||
+						row.classList.contains('table-group-pager')
+					) {
+						(row.firstElementChild as HTMLTableCellElement).colSpan = headerKeys.length;
+					}
 				}
 			}
 			if (
@@ -315,8 +385,23 @@ export const createSortableTableFactory = ({
 		const head = table.createTHead();
 		const headerRow = head.insertRow();
 		const body = table.createTBody();
+		if (linkCallback) {
+			table.className = 'links';
+			body.addEventListener('click', event => {
+				if (disposed) {
+					return;
+				}
+				const target = event.target instanceof Element ? event.target : null;
+				const button = target?.closest<HTMLButtonElement>('button.link[data-link]');
+				if (button && body.contains(button)) {
+					linkCallback(button.dataset.link!, button);
+				}
+			});
+		}
 		const rowItems = new WeakMap<HTMLTableRowElement, T>();
 		const rowGroups = new WeakMap<HTMLTableRowElement, T>();
+		// Cache rendered rows across filter-only updates on flat tables to avoid rebuilding cells.
+		const cachedRows = new Map<T, HTMLTableRowElement>();
 		const headerCells = headerKeys.map(header => {
 			const th = document.createElement('th');
 			th.scope = 'col';
@@ -428,9 +513,13 @@ export const createSortableTableFactory = ({
 			scrollHighlight = false,
 			refreshSnapshot = true,
 			preservePage = false,
+			reuseRows = false,
 		) => {
 			if (disposed) {
 				return;
+			}
+			if (!reuseRows) {
+				cachedRows.clear();
 			}
 			if (scrollFrame !== undefined) {
 				cancelAnimationFrame(scrollFrame);
@@ -533,202 +622,208 @@ export const createSortableTableFactory = ({
 			const highlightedRows: HTMLTableRowElement[] = [];
 			rows = 0;
 			const appendRow = (item: T, groupItem?: T) => {
-				const row = rowGenerator(item);
-				row.children[nameColumn]?.classList.add('name-cell');
-				rowItems.set(row, item);
+				let row = reuseRows && !groupRows ? cachedRows.get(item) : undefined;
+				if (!row) {
+					row = rowGenerator(item);
+					row.children[nameColumn]?.classList.add('name-cell');
+					rowItems.set(row, item);
+					for (let i = 0; i < iconColumns.length; i++) {
+						row.children[iconColumns[i]]?.classList.add('icon-cell');
+					}
+					for (let i = 0; i < numericColumns.length; i++) {
+						row.children[numericColumns[i]]?.classList.add('numeric-cell');
+					}
+					if (!groupRows) {
+						cachedRows.set(item, row);
+					}
+				}
 				if (groupItem) {
 					rowGroups.set(row, groupItem);
 				}
 				if (focusedItem && (groupAction ? groupItem : item) === focusedItem) {
 					restoredRows.push(row);
 				}
-				iconColumns.forEach(column => row.children[column]?.classList.add('icon-cell'));
-				numericColumns.forEach(column =>
-					row.children[column]?.classList.add('numeric-cell'),
-				);
-				if (highlightCallback?.(item, dataset)) {
-					row.classList.add('highlighted');
+				const highlighted = Boolean(highlightCallback?.(item, dataset));
+				row.classList.toggle('highlighted', highlighted);
+				if (highlighted) {
 					highlightedRows.push(row);
 				}
 				content.appendChild(row);
 				rows++;
 				return row;
 			};
-			const groupRange = pageRange(groupedSnapshot.length, groupPage, groupPageSize);
-			groupPage = groupRange.page;
-			if (groupRows) {
-				for (let index = groupRange.start; index < groupRange.end; index++) {
-					const group = groupedSnapshot[index];
-					const expanded = expandedGroups.has(group.item);
-					const range = pageRange(
-						group.items.length,
-						combinationPages.get(group.item) ?? 0,
-						combinationPageSize,
-					);
-					combinationPages.set(group.item, range.page);
-					const items = expanded
-						? group.items.slice(range.start, range.end)
-						: [group.item];
-					const first = appendRow(items[0], group.item);
-					first.classList.add('analysis-combination-row');
-					first.id = `${tableId}-group-${index}-row-${expanded ? range.start : 0}`;
-					const nameCell = first.children[nameColumn];
-					if (group.items.length < 2 || !nameCell) {
-						continue;
-					}
-					first.classList.add('table-group-start');
-					const pagerRow = document.createElement('tr');
-					pagerRow.className = 'table-group-pager';
-					pagerRow.id = `${tableId}-group-${index}-pager`;
-					pagerRow.hidden = !expanded;
-					rowGroups.set(pagerRow, group.item);
-					if (groupAction && group.item === focusedItem) {
-						restoredRows.push(pagerRow);
-					}
-					const pager = createTablePagination(translate, page => {
-						combinationPages.set(group.item, page);
-						renderTable(false, false);
-						const updated = pageRange(group.items.length, page, combinationPageSize);
-						paginationStatus.textContent = translate('paginationCombinationRange', {
-							first: updated.start + 1,
-							last: updated.end,
-							total: group.items.length,
+			const previousConvert = convertFragmentLinks;
+			convertFragmentLinks = Boolean(linkCallback);
+			try {
+				const groupRange = pageRange(groupedSnapshot.length, groupPage, groupPageSize);
+				groupPage = groupRange.page;
+				if (groupRows) {
+					for (let index = groupRange.start; index < groupRange.end; index++) {
+						const group = groupedSnapshot[index];
+						const expanded = expandedGroups.has(group.item);
+						const range = pageRange(
+							group.items.length,
+							combinationPages.get(group.item) ?? 0,
+							combinationPageSize,
+						);
+						combinationPages.set(group.item, range.page);
+						const items = expanded
+							? group.items.slice(range.start, range.end)
+							: [group.item];
+						const first = appendRow(items[0], group.item);
+						first.classList.add('analysis-combination-row');
+						first.id = `${tableId}-group-${index}-row-${expanded ? range.start : 0}`;
+						const nameCell = first.children[nameColumn];
+						if (group.items.length < 2 || !nameCell) {
+							continue;
+						}
+						first.classList.add('table-group-start');
+						const pagerRow = document.createElement('tr');
+						pagerRow.className = 'table-group-pager';
+						pagerRow.id = `${tableId}-group-${index}-pager`;
+						pagerRow.hidden = !expanded;
+						rowGroups.set(pagerRow, group.item);
+						if (groupAction && group.item === focusedItem) {
+							restoredRows.push(pagerRow);
+						}
+						const pager = createTablePagination(translate, page => {
+							combinationPages.set(group.item, page);
+							renderTable(false, false);
+							const updated = pageRange(
+								group.items.length,
+								page,
+								combinationPageSize,
+							);
+							paginationStatus.textContent = translate('paginationCombinationRange', {
+								first: updated.start + 1,
+								last: updated.end,
+								total: group.items.length,
+							});
 						});
-					});
-					pager.element.classList.add('table-combination-pagination');
-					pager.update(
-						range.page,
-						range.pages,
-						translate('paginationCombinations', {
-							name: itemName(group.item) || group.key,
-						}),
-						translate('paginationCombinationRange', {
-							first: range.start + 1,
-							last: range.end,
-							total: group.items.length,
-						}),
-					);
-					pagerRow.insertCell().appendChild(pager.element);
-					content.appendChild(pagerRow);
-					const renderedGroupRows = [first, pagerRow];
-					const detailIds: string[] = [];
-					for (let offset = 1; offset < items.length; offset++) {
-						const row = appendRow(items[offset]);
-						row.id = `${tableId}-group-${index}-row-${range.start + offset}`;
-						row.classList.add('analysis-combination-row', 'table-group-detail');
-						detailIds.push(row.id);
-						renderedGroupRows.push(row);
-					}
-					if (expanded) {
-						for (const row of renderedGroupRows) {
-							row.classList.add('table-group-expanded');
+						pager.element.classList.add('table-combination-pagination');
+						pager.update(
+							range.page,
+							range.pages,
+							translate('paginationCombinations', {
+								name: itemName(group.item) || group.key,
+							}),
+							translate('paginationCombinationRange', {
+								first: range.start + 1,
+								last: range.end,
+								total: group.items.length,
+							}),
+						);
+						pagerRow.insertCell().appendChild(pager.element);
+						content.appendChild(pagerRow);
+						const renderedGroupRows = [first, pagerRow];
+						const detailIds: string[] = [];
+						for (let offset = 1; offset < items.length; offset++) {
+							const row = appendRow(items[offset]);
+							row.id = `${tableId}-group-${index}-row-${range.start + offset}`;
+							row.classList.add('analysis-combination-row', 'table-group-detail');
+							detailIds.push(row.id);
+							renderedGroupRows.push(row);
 						}
-						renderedGroupRows.at(-1)!.classList.add('table-group-end');
-					}
-					const toggle = document.createElement('button');
-					toggle.type = 'button';
-					toggle.className = 'table-group-toggle';
-					toggle.dataset.tableAction = 'expand-group';
-					toggle.dataset.count = String(group.items.length);
-					toggle.setAttribute('aria-controls', [...detailIds, pagerRow.id].join(' '));
-					toggle.setAttribute('aria-expanded', String(expanded));
-					toggle.setAttribute(
-						'aria-label',
-						groupRows.toggleLabel(group.item, group.items.length, expanded),
-					);
-					if (groupRows.description) {
-						toggle.setAttribute('aria-description', groupRows.description());
-					}
-					toggle.append(...nameCell.childNodes);
-					nameCell.appendChild(toggle);
-					toggle.addEventListener('click', () => {
-						if (expandedGroups.has(group.item)) {
-							expandedGroups.delete(group.item);
-						} else {
-							expandedGroups.add(group.item);
+						if (expanded) {
+							for (const row of renderedGroupRows) {
+								row.classList.add('table-group-expanded');
+							}
+							renderedGroupRows.at(-1)!.classList.add('table-group-end');
 						}
-						renderTable(false, false);
+						const toggle = document.createElement('button');
+						toggle.type = 'button';
+						toggle.className = 'table-group-toggle';
+						toggle.dataset.tableAction = 'expand-group';
+						toggle.dataset.count = String(group.items.length);
+						toggle.setAttribute('aria-controls', [...detailIds, pagerRow.id].join(' '));
+						toggle.setAttribute('aria-expanded', String(expanded));
+						toggle.setAttribute(
+							'aria-label',
+							groupRows.toggleLabel(group.item, group.items.length, expanded),
+						);
+						if (groupRows.description) {
+							toggle.setAttribute('aria-description', groupRows.description());
+						}
+						toggle.append(...nameCell.childNodes);
+						nameCell.appendChild(toggle);
+						toggle.addEventListener('click', () => {
+							if (expandedGroups.has(group.item)) {
+								expandedGroups.delete(group.item);
+							} else {
+								expandedGroups.add(group.item);
+							}
+							renderTable(false, false);
+						});
+					}
+					const rangeText = translate('paginationGroupRange', {
+						first: groupedSnapshot.length ? groupRange.start + 1 : 0,
+						last: groupRange.end,
+						total: groupedSnapshot.length,
 					});
-				}
-				const rangeText = translate('paginationGroupRange', {
-					first: groupedSnapshot.length ? groupRange.start + 1 : 0,
-					last: groupRange.end,
-					total: groupedSnapshot.length,
-				});
-				for (const pager of groupPagers) {
-					const focusedRefresh = document.activeElement === pager.refreshButton;
-					const focusedForm = pager.element.contains(document.activeElement)
-						? document.activeElement?.closest('form')
-						: null;
-					pager.groupSize.update(groupPageSize);
-					pager.combinationSize.update(combinationPageSize);
-					pager.refreshButton.textContent = translate('analysisRefresh');
-					pager.refreshButton.title = translate('analysisRefreshHelp');
-					pager.refreshButton.hidden = !refreshControl?.available();
-					if (pager.refreshButton.hidden && focusedRefresh) {
-						pager.groupSize.select.focus({ preventScroll: true });
+					for (const pager of groupPagers) {
+						const focusedRefresh = document.activeElement === pager.refreshButton;
+						const focusedForm = pager.element.contains(document.activeElement)
+							? document.activeElement?.closest('form')
+							: null;
+						pager.groupSize.update(groupPageSize);
+						pager.combinationSize.update(combinationPageSize);
+						pager.refreshButton.textContent = translate('analysisRefresh');
+						pager.refreshButton.title = translate('analysisRefreshHelp');
+						pager.refreshButton.hidden = !refreshControl?.available();
+						if (pager.refreshButton.hidden && focusedRefresh) {
+							pager.groupSize.select.focus({ preventScroll: true });
+						}
+						pager.update(
+							groupRange.page,
+							groupRange.pages,
+							translate('paginationGroups'),
+							rangeText,
+						);
+						if (focusedForm?.hidden) {
+							pager.groupSize.select.focus({ preventScroll: true });
+						}
 					}
-					pager.update(
-						groupRange.page,
-						groupRange.pages,
-						translate('paginationGroups'),
-						rangeText,
-					);
-					if (focusedForm?.hidden) {
-						pager.groupSize.select.focus({ preventScroll: true });
-					}
-				}
-			} else {
-				matchingRows = 0;
-				for (const item of dataset) {
-					if (maxRows && rows >= maxRows && !onRender) {
-						break;
-					}
-					if (filterCallback && !filterCallback(item)) {
-						continue;
-					}
-					matchingRows++;
-					if (!maxRows || rows < maxRows) {
-						appendRow(item);
+				} else {
+					matchingRows = 0;
+					for (let i = 0; i < dataset.length; i++) {
+						const item = dataset[i];
+						if (maxRows && rows >= maxRows && !onRender) {
+							break;
+						}
+						if (filterCallback && !filterCallback(item)) {
+							continue;
+						}
+						matchingRows++;
+						if (!maxRows || rows < maxRows) {
+							appendRow(item);
+						}
 					}
 				}
-			}
-			if (!rows) {
-				const row = document.createElement('tr');
-				row.className = 'table-empty-row';
-				const message = row.insertCell();
-				message.textContent = emptyMessage();
-				content.appendChild(row);
-			}
+				if (!rows) {
+					const row = document.createElement('tr');
+					row.className = 'table-empty-row';
+					const message = row.insertCell();
+					message.textContent = emptyMessage();
+					content.appendChild(row);
+				}
 
-			if (linkCallback) {
-				table.className = 'links';
-				for (const link of content.querySelectorAll<HTMLElement>('.link[data-link]')) {
-					const key = link.dataset.link!;
-					const button = document.createElement('button');
-					button.type = 'button';
-					for (const attribute of link.attributes) {
-						button.setAttribute(attribute.name, attribute.value);
-					}
-					button.append(...link.childNodes);
-					button.addEventListener('click', () => linkCallback(key, button));
-					link.replaceWith(button);
-				}
+				body.replaceChildren(content);
+				onRender?.({
+					shown: rows,
+					total: matchingRows,
+					...(groupRows
+						? {
+								groups: {
+									first: groupedSnapshot.length ? groupRange.start + 1 : 0,
+									last: groupRange.end,
+									total: groupedSnapshot.length,
+								},
+							}
+						: {}),
+				});
+			} finally {
+				convertFragmentLinks = previousConvert;
 			}
-			body.replaceChildren(content);
-			onRender?.({
-				shown: rows,
-				total: matchingRows,
-				...(groupRows
-					? {
-							groups: {
-								first: groupedSnapshot.length ? groupRange.start + 1 : 0,
-								last: groupRange.end,
-								total: groupedSnapshot.length,
-							},
-						}
-					: {}),
-			});
 			applyColumnVisibility();
 			if (focusedLink !== undefined || focusedAction !== undefined) {
 				const restored = restoredRows
@@ -780,7 +875,12 @@ export const createSortableTableFactory = ({
 
 		renderTable();
 
-		const update = (scrollHighlight = false, refreshSnapshot = true, preservePage = false) => {
+		const update = (
+			scrollHighlight = false,
+			refreshSnapshot = true,
+			preservePage = false,
+			reuseRows = false,
+		) => {
 			if (disposed) {
 				return;
 			}
@@ -796,7 +896,7 @@ export const createSortableTableFactory = ({
 				preservePage && body.contains(document.activeElement)
 					? document.activeElement!.getBoundingClientRect().top
 					: undefined;
-			renderTable(scrollHighlight, refreshSnapshot, preservePage);
+			renderTable(scrollHighlight, refreshSnapshot, preservePage, reuseRows);
 			if (focusedOffset !== undefined) {
 				const focused = document.activeElement;
 				if (focused && body.contains(focused)) {
@@ -836,6 +936,7 @@ export const createSortableTableFactory = ({
 			}
 			appendGroupPagers();
 			container.update = update;
+			container.updateFilter = () => update(false, false, false, true);
 			container.updateLocale = () => update(false, false);
 			container.setMaxRows = setMaxRows;
 			localeTables.add(container);
@@ -911,10 +1012,8 @@ export const createSortableTableFactory = ({
 		container.appendChild(toggleBar);
 		container.appendChild(wrapper);
 		appendGroupPagers();
-		container.update = scrollHighlight => {
-			update(scrollHighlight);
-			applyColumnVisibility();
-		};
+		container.update = scrollHighlight => update(scrollHighlight);
+		container.updateFilter = () => update(false, false, false, true);
 		container.updateLocale = () => {
 			update(false, false);
 			updateLabels();

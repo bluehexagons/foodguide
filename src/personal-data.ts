@@ -25,6 +25,8 @@ export const emptyPersonalData = (): PersonalData => ({
 	dishes: [],
 });
 
+const utf8Encoder = new TextEncoder();
+
 /** Reject an entire invalid import before changing any saved records. */
 export function parsePersonalData(
 	text: string,
@@ -33,7 +35,8 @@ export function parsePersonalData(
 ): PersonalData {
 	if (
 		text.length > maxPersonalDataBytes ||
-		new TextEncoder().encode(text).byteLength > maxPersonalDataBytes
+		(text.length * 3 > maxPersonalDataBytes &&
+			utf8Encoder.encode(text).byteLength > maxPersonalDataBytes)
 	) {
 		throw new Error('Data is too large');
 	}

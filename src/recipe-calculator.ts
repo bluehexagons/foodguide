@@ -9,20 +9,52 @@ import type {
 	SummaryRow,
 	CalculatorRow,
 } from './models.js';
-import { compareItemNames } from './table-sort.js';
+import { compareItemNames, sortByItemName } from './table-sort.js';
 import { food } from './food.js';
 import { recipes } from './recipes.js';
 import { excludesMode, matchesMode } from './mode-utils.js';
 import { accumulateIngredients, numericTags } from './utils.js';
-import { itemName } from './strings.js';
+import { getLocale, itemName } from './strings.js';
 
 const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const normalizeName = (value: string) =>
 	value.toLowerCase().replaceAll('_', ' ').normalize('NFD').replace(/\p{M}/gu, '');
-const searchNames = (item: GuideItem) => [item.name, itemName(item), item.id].map(normalizeName);
+let cachedSearchLocale = '';
+let searchNamesCache = new WeakMap<GuideItem, string[]>();
+const searchNames = (item: GuideItem): string[] => {
+	const locale = getLocale();
+	if (cachedSearchLocale !== locale) {
+		cachedSearchLocale = locale;
+		searchNamesCache = new WeakMap();
+	}
+	let cached = searchNamesCache.get(item);
+	if (!cached) {
+		const canonical = normalizeName(item.name);
+		const localized = itemName(item);
+		const normalizedLocalized = localized === item.name ? canonical : normalizeName(localized);
+		const id = normalizeName(item.id);
+		cached =
+			normalizedLocalized === canonical
+				? id === canonical
+					? [canonical]
+					: [canonical, id]
+				: [canonical, normalizedLocalized, id];
+		searchNamesCache.set(item, cached);
+	}
+	return cached;
+};
 export const matchesNameFragment = (item: GuideItem, query: string) => {
 	const fragment = normalizeName(query.trim());
-	return !fragment || searchNames(item).some(name => name.includes(fragment));
+	if (!fragment) {
+		return true;
+	}
+	const labels = searchNames(item);
+	for (let i = 0; i < labels.length; i++) {
+		if (labels[i].includes(fragment)) {
+			return true;
+		}
+	}
+	return false;
 };
 const hasName = (item: GuideItem, name: string) => searchNames(item).includes(name);
 
@@ -134,6 +166,13 @@ export const createRecipeCalculator = ({
 		}
 
 		name = normalizeName(name);
+		if (!name) {
+			for (let i = 0; i < matches.length; i++) {
+				matches[i].match = 3;
+			}
+			sortByItemName(matches);
+			return matches;
+		}
 		if (name.startsWith('*')) {
 			name = name.slice(1);
 			return matches
@@ -166,7 +205,7 @@ export const createRecipeCalculator = ({
 		return matches
 			.filter(element => {
 				const labels = searchNames(element);
-				if (hasName(element, name)) {
+				if (labels.includes(name)) {
 					element.match = 4;
 				} else if (
 					labels.some(label => label.startsWith(name)) ||

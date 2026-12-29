@@ -160,8 +160,6 @@ export const dict = {
 	themeSwitchToDark: 'Включить тёмную тему',
 	languagePickerLabel: 'Язык',
 	languagePickerTitle: 'Сменить язык',
-	languageNote:
-		'Названия еды используют игровые переводы, если они доступны. Перевод справочника может нуждаться в проверке сообщества.',
 	modeLabelGame: 'Игра',
 	modeLabelDlc: 'DLC',
 	modeLabelCharacter: 'Перс.',
@@ -215,7 +213,6 @@ export const dict = {
 	simulatorSelectedIngredients: 'Ингредиенты в котелке',
 	discoverySelectedIngredients: 'Еда в наличии',
 	searchIngredientsPlaceholder: 'Поиск ингредиентов…',
-	clearSearchOrIngredients: 'Очистить поиск или убрать все ингредиенты',
 	clearSearch: 'Очистить поиск',
 	clearIngredients: 'Убрать все ингредиенты',
 	skipToContent: 'Перейти к содержимому',
@@ -230,8 +227,6 @@ export const dict = {
 	ingredientShortcuts: 'Enter: добавить · Shift+Enter: −1 · Ctrl/⌘+Enter: убрать всё',
 	ingredientDiscoveryShortcuts:
 		'Enter: переключить · Shift+Enter: убрать · Ctrl/⌘+Enter: убрать всё',
-	ingredientActionFailed:
-		'Не удалось изменить «{name}». Котелок может быть полон или ингредиент не выбран.',
 	ingredientInPot: 'В котелке: {count}.',
 	ingredientInInventory: 'В инвентаре.',
 	ingredientDiscoverySearchHelp:
@@ -268,7 +263,6 @@ export const dict = {
 	filterRequired: 'Обязательный',
 	filterExcluded: 'Исключённый',
 	filterLabel: '{name}: {state}',
-	customFilterPlaceholder: 'свой фильтр',
 	confirmClearInventory: 'Убрать все ингредиенты из инвентаря?',
 	displayModeNames: 'Вид: названия',
 	displayModeIcons: 'Вид: значки',
@@ -459,8 +453,6 @@ export const dict = {
 		'Для этой страницы нужен современный браузер (например, недавняя версия Firefox, Chrome, Edge или Safari); она работает локально с помощью JavaScript.',
 	aboutSource:
 		'Открытый исходный код и поддержка силами сообщества на GitHub: <a href="https://github.com/bluehexagons/foodguide" target="_blank" rel="noopener">github.com/bluehexagons/foodguide</a>.',
-	aboutChangelog:
-		'Последние изменения смотрите в <a href="https://github.com/bluehexagons/foodguide/commits/main" target="_blank" rel="noopener">истории коммитов</a>.',
 	aboutSectionsHeading: 'Разделы',
 	aboutSimulatorHeading: 'Симулятор',
 	aboutSimulatorBody:

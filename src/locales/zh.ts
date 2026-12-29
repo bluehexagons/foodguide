@@ -166,7 +166,6 @@ export const dict = {
 	removeOneIngredient: '移除一个 {name}',
 	ingredientShortcuts: '回车：添加 · Shift+回车：−1 · Ctrl/⌘+回车：全部移除',
 	ingredientDiscoveryShortcuts: '回车：切换 · Shift+回车：移除 · Ctrl/⌘+回车：全部移除',
-	ingredientActionFailed: '无法更改 {name}。锅可能已满，或未选择该食材。',
 	ingredientInPot: '锅中数量：{count}。',
 	ingredientInInventory: '已在背包中。',
 	ingredientDiscoverySearchHelp:
@@ -198,7 +197,6 @@ export const dict = {
 	filterExcluded: '排除',
 	filterLabel: '{name}：{state}',
 	languagePickerTitle: '更改语言',
-	languageNote: '食物名称优先采用游戏译名。指南译文仍需社区审校。',
 
 	modeLabelGame: '游戏',
 	modeLabelDlc: 'DLC',
@@ -249,7 +247,6 @@ export const dict = {
 	discoverySelectedIngredients: '现有食物',
 	searchIngredientsPlaceholder: '搜索食材...',
 
-	clearSearchOrIngredients: '清除搜索或移除所有食材',
 	clearSearch: '清除搜索',
 	clearIngredients: '移除所有食材',
 	confirmClearInventory: '确定要从背包中移除所有食材吗？',
@@ -346,7 +343,6 @@ export const dict = {
 	analysisSnapshotNotice: '刷新以查看最新结果，无需暂停。计算完成后，表格会自动刷新。',
 	filterCycleHelp:
 		'用方向键浏览各筛选组。鼠标点击、轻触、回车或空格循环切换：普通 → 必需（✓） → 排除（✕）。Shift+回车、Shift+空格或右键可反向切换食材筛选或切换配方排除状态。',
-	customFilterPlaceholder: '使用自定义过滤器',
 	foundValidRecipes: '找到 {count} 个有效组合。',
 	foundValidRecipesInProgress: '找到 {count} 个有效组合……（此过程中可切换标签页）',
 	foundValidRecipesPaused: '找到 {count} 个有效组合（已暂停）',
@@ -437,8 +433,6 @@ export const dict = {
 		'本页面需要现代浏览器（较新版本的 Firefox、Chrome、Edge 或 Safari），并通过 JavaScript 在本地运行。',
 	aboutSource:
 		'开源，作为社区项目维护于 GitHub：<a href="https://github.com/bluehexagons/foodguide" target="_blank" rel="noopener">github.com/bluehexagons/foodguide</a>。',
-	aboutChangelog:
-		'最新更改请查看 <a href="https://github.com/bluehexagons/foodguide/commits/main" target="_blank" rel="noopener">提交历史</a>。',
 	aboutSectionsHeading: '各部分说明',
 	aboutSimulatorHeading: '模拟器',
 	aboutSimulatorBody:

@@ -185,8 +185,6 @@ const defaultStrings = {
 	// Language picker
 	languagePickerLabel: 'Language',
 	languagePickerTitle: 'Change language',
-	languageNote:
-		'Food names use game translations where available. Guide translations may need community review.',
 
 	// Mode selector labels in the header
 	modeLabelGame: 'Game',
@@ -248,7 +246,6 @@ const defaultStrings = {
 	searchIngredientsPlaceholder: 'Search ingredients...',
 
 	// Ingredient picker controls
-	clearSearchOrIngredients: 'Clear search or remove all ingredients',
 	clearSearch: 'Clear search',
 	clearIngredients: 'Clear all ingredients',
 	skipToContent: 'Skip to content',
@@ -262,8 +259,6 @@ const defaultStrings = {
 	removeOneIngredient: 'Remove one {name}',
 	ingredientShortcuts: 'Enter: add · Shift+Enter: −1 · Ctrl/⌘+Enter: remove all',
 	ingredientDiscoveryShortcuts: 'Enter: toggle · Shift+Enter: remove · Ctrl/⌘+Enter: remove all',
-	ingredientActionFailed:
-		'Unable to change {name}. The pot may be full or the ingredient is not selected.',
 	ingredientInPot: 'In the pot: {count}.',
 	ingredientInInventory: 'In your inventory.',
 	ingredientDiscoverySearchHelp:
@@ -395,7 +390,6 @@ const defaultStrings = {
 	filterRequired: 'Required',
 	filterExcluded: 'Excluded',
 	filterLabel: '{name}: {state}',
-	customFilterPlaceholder: 'use custom filter',
 	foundValidRecipes: 'Complete · Valid combinations: {count}',
 	foundValidRecipesInProgress:
 		'Valid combinations so far: {count}. You can use other Food Guide tabs while this runs.',
@@ -502,8 +496,6 @@ const defaultStrings = {
 		'This page requires a modern web browser, such as a recent version of Firefox, Chrome, Edge, or Safari, and runs locally using JavaScript.',
 	aboutSource:
 		'Open-source and maintained as a community effort on GitHub: <a href="https://github.com/bluehexagons/foodguide" target="_blank" rel="noopener">github.com/bluehexagons/foodguide</a>.',
-	aboutChangelog:
-		'For the latest changes, see the <a href="https://github.com/bluehexagons/foodguide/commits/main" target="_blank" rel="noopener">commit history</a>.',
 	aboutSectionsHeading: 'Sections',
 	aboutSimulatorHeading: 'Simulator',
 	aboutSimulatorBody:

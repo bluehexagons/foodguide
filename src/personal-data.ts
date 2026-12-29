@@ -282,7 +282,6 @@ export function createPersonalDataStore({
 		settled: () => queue,
 	};
 }
-export type PersonalDataStore = ReturnType<typeof createPersonalDataStore>;
 
 /** Apply only the user's additions/removals, preserving concurrent and hidden items. */
 export function editInventory(data: PersonalData, id: string, added: string[], removed: string[]) {

@@ -23,17 +23,12 @@ html {
 	--table-hover: #e2e2df;
 	--table-highlight: #ffedb3;
 
-	--darkest: black;
-	--darker: #333;
 	--dark: #444;
 
 	--medium: #888;
 
 	--light: #aaa;
-	--lighter: #ccc;
-	--lightest: white;
 
-	--fontColor: var(--fg-primary);
 	--linkColor: var(--fg-secondary);
 	--linkHoverColor: #555;
 
@@ -129,15 +124,11 @@ html[data-theme='dark'] {
 	--table-hover: #323232;
 	--table-highlight: #493a16;
 
-	--darkest: #e0e0e0;
-	--darker: #d0d0d0;
 	--dark: #c0c0c0;
 
 	--medium: #888;
 
 	--light: #666;
-	--lighter: #444;
-	--lightest: #1a1a1a;
 
 	/* Selected/Excluded indicator colors (dark mode) */
 	--selected-bg: #2d5a2d;
@@ -147,7 +138,6 @@ html[data-theme='dark'] {
 	--highlighted-border: #e3bd5b;
 	--strike-text: #aaa;
 
-	--fontColor: var(--fg-primary);
 	--linkColor: var(--fg-secondary);
 	--linkHoverColor: #999;
 
@@ -174,17 +164,12 @@ html[data-theme='light'] {
 	--table-hover: #e2e2df;
 	--table-highlight: #ffedb3;
 
-	--darkest: black;
-	--darker: #333;
 	--dark: #444;
 
 	--medium: #888;
 
 	--light: #aaa;
-	--lighter: #ccc;
-	--lightest: white;
 
-	--fontColor: var(--fg-primary);
 	--linkColor: var(--fg-secondary);
 	--linkHoverColor: #555;
 

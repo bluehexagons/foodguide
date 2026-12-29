@@ -162,8 +162,6 @@ export const dict = {
 	themeToggleTitle: 'Alternar tema claro/escuro',
 	languagePickerLabel: 'Idioma',
 	languagePickerTitle: 'Mudar idioma',
-	languageNote:
-		'Os nomes das comidas usam traduções do jogo quando disponíveis. As traduções do guia podem precisar de revisão da comunidade.',
 	modeLabelGame: 'Jogo',
 	modeLabelDlc: 'DLC',
 	modeLabelCharacter: 'Pers.',
@@ -218,7 +216,6 @@ export const dict = {
 	simulatorSelectedIngredients: 'Ingredientes selecionados para a panela',
 	discoverySelectedIngredients: 'Comida disponível',
 	searchIngredientsPlaceholder: 'Pesquisar ingredientes...',
-	clearSearchOrIngredients: 'Limpar pesquisa ou remover todos os ingredientes',
 	clearSearch: 'Limpar pesquisa',
 	clearIngredients: 'Limpar todos os ingredientes',
 	skipToContent: 'Ir para o conteúdo',
@@ -233,8 +230,6 @@ export const dict = {
 	ingredientShortcuts: 'Enter: adicionar · Shift+Enter: −1 · Ctrl/⌘+Enter: remover tudo',
 	ingredientDiscoveryShortcuts:
 		'Enter: alternar · Shift+Enter: remover · Ctrl/⌘+Enter: remover tudo',
-	ingredientActionFailed:
-		'Não foi possível alterar {name}. A panela pode estar cheia ou o ingrediente não está selecionado.',
 	ingredientInPot: 'Na panela: {count}.',
 	ingredientInInventory: 'No seu inventário.',
 	ingredientDiscoverySearchHelp:
@@ -368,7 +363,6 @@ export const dict = {
 	filterRequired: 'Obrigatório',
 	filterExcluded: 'Excluído',
 	filterLabel: '{name}: {state}',
-	customFilterPlaceholder: 'usar filtro personalizado',
 	foundValidRecipes: 'Combinações válidas encontradas: {count}.',
 	foundValidRecipesInProgress:
 		'Combinações válidas encontradas: {count}… (você pode mudar de aba do Guia de comida durante este processo)',
@@ -466,8 +460,6 @@ export const dict = {
 		'Esta página requer um navegador moderno, como uma versão recente do Firefox, Chrome, Edge ou Safari, e funciona localmente usando JavaScript.',
 	aboutSource:
 		'Código aberto, mantido como esforço comunitário no GitHub: <a href="https://github.com/bluehexagons/foodguide" target="_blank" rel="noopener">github.com/bluehexagons/foodguide</a>.',
-	aboutChangelog:
-		'Para ver as mudanças mais recentes, consulte o <a href="https://github.com/bluehexagons/foodguide/commits/main" target="_blank" rel="noopener">histórico de commits</a>.',
 	aboutSectionsHeading: 'Seções',
 	aboutSimulatorHeading: 'Simulador',
 	aboutSimulatorBody:

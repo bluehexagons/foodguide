@@ -302,21 +302,6 @@ table.links .link.ingredient-action-error::after {
 	right: -8px;
 }
 
-/* Search selector toggle */
-.searchselector {
-}
-
-.searchselector.retracted::after {
-}
-
-.searchselector.extended::after {
-}
-
-.searchselector:active {
-}
-
-/* Search dropdown */
-
 /* Ingredient picker input */
 .ingredientpicker {
 	border: 1px solid var(--medium);
@@ -335,7 +320,6 @@ table.links .link.ingredient-action-error::after {
 	border-color: var(--medium);
 }
 
-.toggleingredients,
 .sortingredients,
 .displaymodeingredients {
 	color: var(--fg-primary);
@@ -355,15 +339,12 @@ table.links .link.ingredient-action-error::after {
 	white-space: nowrap;
 }
 
-.toggleingredients:hover,
 .sortingredients:hover,
 .displaymodeingredients:hover {
 	opacity: 1;
 	background: var(--table-hover);
 	border-color: var(--light);
 }
-
-/* Dropdown styles for sort and display mode */
 
 /* Makable / statistics button states */
 button.makablebutton:hover {
@@ -626,7 +607,6 @@ button.makablebutton:disabled:hover {
 	flex-wrap: wrap;
 }
 
-.ingredient-search-controls .toggleingredients,
 .ingredient-search-controls .sortingredients,
 .ingredient-search-controls .groupingredients,
 .ingredient-search-controls .cookingingredients,
@@ -647,7 +627,6 @@ button.makablebutton:disabled:hover {
 	height: 32px;
 }
 
-.ingredient-search-controls .toggleingredients:hover,
 .ingredient-search-controls .sortingredients:hover,
 .ingredient-search-controls .groupingredients:hover,
 .ingredient-search-controls .cookingingredients:hover,

@@ -185,8 +185,6 @@ export const dict = {
 	ingredientShortcuts: 'Intro: añadir · Mayús+Intro: −1 · Ctrl/⌘+Intro: quitar todas',
 	ingredientDiscoveryShortcuts:
 		'Intro: alternar · Mayús+Intro: quitar · Ctrl/⌘+Intro: quitar todas',
-	ingredientActionFailed:
-		'No se puede cambiar {name}. La olla puede estar llena o el ingrediente no está seleccionado.',
 	ingredientInPot: 'En la olla: {count}.',
 	ingredientInInventory: 'En tu inventario.',
 	ingredientDiscoverySearchHelp:
@@ -222,8 +220,6 @@ export const dict = {
 	filterExcluded: 'Excluido',
 	filterLabel: '{name}: {state}',
 	languagePickerTitle: 'Cambiar idioma',
-	languageNote:
-		'Los nombres de alimentos usan las traducciones del juego cuando están disponibles. Las traducciones de la guía pueden necesitar revisión de la comunidad.',
 
 	modeLabelGame: 'Juego',
 	modeLabelDlc: 'DLC',
@@ -284,7 +280,6 @@ export const dict = {
 	discoverySelectedIngredients: 'Comida disponible',
 	searchIngredientsPlaceholder: 'Buscar ingredientes...',
 
-	clearSearchOrIngredients: 'Borrar búsqueda o quitar todos los ingredientes',
 	clearSearch: 'Borrar búsqueda',
 	clearIngredients: 'Quitar todos los ingredientes',
 	confirmClearInventory: '¿Seguro que quieres quitar todos los ingredientes de tu inventario?',
@@ -388,7 +383,6 @@ export const dict = {
 		'Actualiza para ver los últimos resultados sin pausar. La tabla se actualiza automáticamente al terminar el cálculo.',
 	filterCycleHelp:
 		'Usa las flechas para explorar cada grupo de filtros. Clic, toque, Intro o Espacio alternan normal → obligatorio (✓) → excluido (✕). Mayús+Intro, Mayús+Espacio o clic derecho invierten los filtros de ingredientes o alternan la exclusión de recetas.',
-	customFilterPlaceholder: 'usar filtro personalizado',
 	foundValidRecipes: 'Cálculo finalizado · Combinaciones válidas: {count}',
 	foundValidRecipesInProgress:
 		'Combinaciones válidas hasta ahora: {count}. Puedes usar otras pestañas de la guía durante el cálculo.',
@@ -487,8 +481,6 @@ export const dict = {
 		'Esta página requiere un navegador moderno (versión reciente de Firefox, Chrome, Edge o Safari) y se ejecuta localmente con JavaScript.',
 	aboutSource:
 		'Código abierto, mantenido como esfuerzo comunitario en GitHub: <a href="https://github.com/bluehexagons/foodguide" target="_blank" rel="noopener">github.com/bluehexagons/foodguide</a>.',
-	aboutChangelog:
-		'Para ver los cambios más recientes, consulta el <a href="https://github.com/bluehexagons/foodguide/commits/main" target="_blank" rel="noopener">historial de commits</a>.',
 	aboutSectionsHeading: 'Secciones',
 	aboutSimulatorHeading: 'Simulador',
 	aboutSimulatorBody:

@@ -1405,6 +1405,27 @@ test('picker shortcuts remove one or all copies without changing input focus or 
 	assert.deepEqual(diagnostics, []);
 });
 
+test('CI smoke: the first picker error leaves slots in place on a fresh launch', async t => {
+	const { baseUrl, browser } = await createBrowserFixture(t);
+	const page = await browser.newPage();
+	await page.goto(`${baseUrl}/#simulator?game=together&ingredients=meat,berries,berries,berries`);
+	for (const [tab, slots, key] of [
+		['simulator', '#ingredients', 'Enter'],
+		['discovery', '#inventory', 'Shift+Enter'],
+	]) {
+		await page.locator(`#tab-${tab}`).click();
+		const panel = page.locator(`#${tab}`);
+		const search = panel.locator('.ingredientpicker');
+		await search.fill('Carrot');
+		const top = () =>
+			panel.locator(slots).evaluate(e => e.getBoundingClientRect().top + scrollY);
+		const before = await top();
+		await search.press(key);
+		await panel.locator('[role=status].ingredient-feedback').waitFor();
+		assert.ok(Math.abs((await top()) - before) <= 1, `${tab} slots moved on the first error`);
+	}
+});
+
 test('picker errors occupy reserved space above the selection without moving slots', async t => {
 	const { baseUrl, browser } = await createBrowserFixture(t);
 	const page = await createSavedPage(

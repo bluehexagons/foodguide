@@ -3233,8 +3233,10 @@ import './locales/index.js';
 
 			if (pickerPanel?.hidden) {
 				deferPanelRefresh(pickerPanel, refreshInitialPicker);
+				deferPanelRefresh(pickerPanel, updateFeedbackSizing);
 			} else {
 				refreshPicker(false);
+				updateFeedbackSizing();
 			}
 
 			clearSearchBtn.className = 'clearsearchbtn';

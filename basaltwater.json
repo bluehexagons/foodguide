@@ -32,5 +32,17 @@
 				"argv": ["npm", "run", "check:ci"]
 			}
 		]
+	},
+	"live_checks": {
+		"site": {
+			"argv": [
+				"basaltw",
+				"manifest",
+				"check-site",
+				"https://foodguide.bluehexagons.com/",
+				"https://bluehexagons.com/foodguide/"
+			],
+			"every": "6h"
+		}
 	}
 }

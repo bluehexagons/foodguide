@@ -5,7 +5,7 @@ at the commands in the [development guide](development.md), which work without i
 
 | File                                                        | Purpose                                            |
 | ----------------------------------------------------------- | -------------------------------------------------- |
-| [`basaltwater.json`](../basaltwater.json)                   | Site deployment and the CI steps.                  |
+| [`basaltwater.json`](../basaltwater.json)                   | Site deployment, CI steps and live site checks.    |
 | [`basaltwater-agent.json`](../basaltwater-agent.json)       | Firefox test runs for agents.                      |
 | [`t3.json`](../t3.json)                                     | T3 Code actions and dependency setup in worktrees. |
 | [`.basaltwater/cleanup.json`](../.basaltwater/cleanup.json) | Which ignored directories a build recreates.       |
